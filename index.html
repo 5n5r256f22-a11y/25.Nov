@@ -5,32 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#d8d1bd">
   <title>Rosa</title>
-  <link rel="stylesheet" href="style.css?v=20">
+  <link rel="stylesheet" href="style.css?v=39">
 </head>
 <body>
   <main class="artwork">
-    <img class="background-artwork" src="images/rosa.jpg" alt="A colorful drawing of buildings along a street">
-    <img class="bus" src="images/bus.png" alt="" aria-hidden="true">
+    <img class="background-artwork" src="images/rosa-background.jpg" alt="A colorful drawing of Rosa's Thai restaurant and nearby buildings">
+    <div class="bus" aria-hidden="true">
+      <img class="bus-body" src="images/bus-double-decker.png" alt="">
+      <img class="bus-wheel bus-wheel-left" src="images/bus-wheel.png" alt="">
+      <img class="bus-wheel bus-wheel-right" src="images/bus-wheel.png" alt="">
+    </div>
     <img class="passenger" src="images/passenger.png" alt="" aria-hidden="true">
     <a class="scene-arrow scene-arrow-left" href="new-game.html" aria-label="Open the blank game page"></a>
     <a class="scene-arrow scene-arrow-right" href="new-game.html" aria-label="Open the blank game page"></a>
-    <button class="game-start" type="button">Game Start</button>
+    <button class="game-start" type="button"><span class="oil-pastel-text">Game Start</span></button>
   </main>
   <section class="cleaning-scene" id="cleaningScene" aria-label="Frosted window cleaning game" hidden>
     <video class="hand-camera" id="handCamera" autoplay playsinline muted aria-hidden="true"></video>
-    <button class="exit-game" id="exitGame" type="button">Exit</button>
+    <button class="exit-game" id="exitGame" type="button"><span class="oil-pastel-text">Exit</span></button>
     <img class="menu-poster-lower-left" src="images/menu-poster.png" alt="Menu poster with plated dishes">
     <aside class="menu-board" aria-label="Attached menu photo">
       <img src="images/menu-board-photo.png" alt="Photograph of a restaurant menu display">
     </aside>
     <canvas class="frost-layer" id="frostCanvas" aria-hidden="true"></canvas>
-    <img class="window-frame" src="images/window-frame.svg?v=2" alt="" aria-hidden="true">
-    <img class="wipe-cursor" id="wipeCursor" src="images/wiping-hand.svg" alt="" aria-hidden="true" hidden>
+    <img class="window-frame" src="images/window-frame.svg?v=3" alt="" aria-hidden="true">
+    <img class="wipe-cursor" id="wipeCursor" src="images/wiping-hand.png?v=1" alt="" aria-hidden="true" hidden>
     <div class="cleaning-hud">
-      <p class="cleaning-status" id="cleaningStatus" role="status" aria-live="polite">Allow camera access, then move your hand left and right to clear the frost.</p>
-      <p class="cleaning-privacy">Camera video is processed locally and is not recorded or uploaded.</p>
+      <p class="cleaning-status" id="cleaningStatus" role="status" aria-live="polite">Open your palm to clear frost or point with one finger to draw.</p>
+      <p class="shared-sync-status" id="sharedSyncStatus" role="status" aria-live="polite" hidden></p>
+      <p class="cleaning-privacy"><span class="oil-pastel-text">Camera video stays on this device; window strokes are shared when connected.</span></p>
     </div>
   </section>
-  <script src="landing.js"></script>
+  <script src="landing.js?v=4"></script>
 </body>
 </html>

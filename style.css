@@ -18,9 +18,18 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Schoolbell";
+  src: url("fonts/Schoolbell-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
 :root {
   --game-accent: #15803d;
-  --game-cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 32 32'%3E%3Cpath d='M4 2v23l6.5-6 4.5 10 5-2-4.5-10 9-.5z' fill='%2315803d' stroke='%23000' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") 8 4, auto;
+  --intro-red: #D93627;
+  --game-cursor: url("images/oil-pastel-cursor.svg") 4 3, auto;
 }
 
 html,
@@ -61,17 +70,40 @@ body {
   object-position: right bottom;
 }
 
+.artwork .background-artwork[src*="guildhall"] {
+  object-position: center;
+}
+
 .artwork .bus {
   position: fixed;
   z-index: 2;
   bottom: 2vh;
   left: 0;
   width: min(32vw, 400px);
-  height: auto;
-  object-fit: contain;
+  aspect-ratio: 614 / 280;
   animation: bus-route 20s linear infinite;
   pointer-events: none;
 }
+
+.artwork .bus-body {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.artwork .bus-wheel {
+  position: absolute;
+  bottom: -6.1%;
+  width: 16.875%;
+  height: auto;
+  object-fit: contain;
+  transform-origin: center;
+  animation: bus-wheel-roll 20s linear infinite;
+}
+
+.artwork .bus-wheel-left { left: 19.0625%; }
+.artwork .bus-wheel-right { left: 69.0625%; }
 
 .artwork .passenger {
   position: fixed;
@@ -107,10 +139,9 @@ body {
 
 .scene-arrow::before {
   content: "";
-  width: 4.25rem;
-  height: 3.2rem;
-  background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2048'%3E%3Cpath%20d='M8%203L44.37%2024L8%2045Z'%20fill='%2315803d'%20stroke='%23000'%20stroke-width='3.75'%20stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+  width: 5.39rem;
+  height: 4.07rem;
+  background: url("images/oil-pastel-arrow.svg") center / contain no-repeat;
 }
 
 .scene-arrow:hover {
@@ -130,32 +161,56 @@ body {
   right: clamp(1rem, 3vw, 3rem);
 }
 
+.game-start,
+.exit-game {
+  background-color: transparent;
+  background-image: url("images/oil-pastel-button.svg");
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+.oil-pastel-text {
+  color: var(--intro-red);
+  -webkit-text-stroke: 0.28px var(--intro-red);
+}
+
+@supports (background-clip: text) or (-webkit-background-clip: text) {
+  .oil-pastel-text {
+    background: url("images/oil-pastel-texture.svg") center / 18px 18px;
+    background-clip: text;
+    color: transparent;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
 .game-start {
   position: fixed;
   z-index: 3;
   top: 50%;
   left: 50%;
-  padding: 0.9rem 1.8rem;
-  border: 2px solid #000;
+  padding: 0.95rem 1.9rem;
+  border: none;
   border-radius: 999px;
-  background: var(--game-accent);
-  color: #000;
-  box-shadow: 0 5px 18px rgba(35, 29, 20, 0.28);
-  font: 600 1.1rem "Fredoka", sans-serif;
+  background-color: transparent;
+  color: var(--intro-red);
+  box-shadow: none;
+  font: 400 1.1rem "Schoolbell", cursive;
   cursor: var(--game-cursor);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translate(-50%, -50%) scale(1.995);
+  transform: translate(-50%, -50%) scale(2.255);
   animation: reveal-game-start 300ms ease 17.6s forwards;
   transition: background-color 180ms ease, filter 180ms ease, transform 180ms ease;
 }
 
 .game-start:hover,
 .game-start:focus-visible {
-  background-color: var(--game-accent);
+  background-color: transparent;
   filter: brightness(1.1);
-  transform: translate(-50%, -50%) scale(2.195);
+  transform: translate(-50%, -50%) scale(2.475);
 }
 
 .cleaning-scene[hidden] {
@@ -184,12 +239,14 @@ body {
   top: 1.25rem;
   right: 1.25rem;
   padding: 0.55rem 1rem;
-  border: 4px solid #000;
+  border: none;
   border-radius: 999px;
-  background: var(--game-accent);
-  color: #000;
-  font: 600 0.95rem "Fredoka", sans-serif;
+  background-color: transparent;
+  color: var(--intro-red);
+  font: 400 0.95rem "Schoolbell", cursive;
   cursor: var(--game-cursor);
+  transform: scale(1.5);
+  transform-origin: top right;
 }
 
 .menu-poster-lower-left,
@@ -204,13 +261,15 @@ body {
 }
 
 .menu-poster-lower-left {
-  inset: auto auto 8% 2%;
+  inset: auto auto 8% 4%;
   z-index: 0;
   width: min(21vw, 240px);
   max-height: 54vh;
   height: auto;
   object-fit: contain;
   object-position: bottom;
+  transform: scale(0.8);
+  transform-origin: bottom left;
   filter: drop-shadow(5px 8px 8px rgba(20, 24, 28, 0.5));
 }
 
@@ -264,8 +323,8 @@ body {
   padding: 0.9rem 1.15rem;
   border: 1px solid rgba(245, 197, 66, 0.72);
   border-radius: 12px;
-  background: rgba(37, 28, 19, 0.82);
-  color: #fff1cd;
+  background: rgba(245, 234, 207, 0.82);
+  color: var(--intro-red);
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;
@@ -275,10 +334,28 @@ body {
   font: 600 clamp(0.95rem, 2.4vw, 1.2rem)/1.4 "Fredoka", sans-serif;
 }
 
+.shared-sync-status {
+  margin: 0.35rem 0 0;
+  color: var(--intro-red);
+  font: 400 0.82rem/1.35 "Schoolbell", cursive;
+}
+
+.shared-sync-status[hidden] {
+  display: none;
+}
+
 .cleaning-privacy {
-  margin-top: 0.4rem;
-  color: #e4d7b8;
-  font: 0.78rem/1.35 "Fredoka", sans-serif;
+  display: inline-block;
+  max-width: 100%;
+  margin: 0.5rem 0 0;
+  color: var(--intro-red);
+  font: 400 0.9rem/1.35 "Schoolbell", cursive;
+}
+
+.cleaning-privacy .oil-pastel-text {
+  background: none;
+  color: var(--intro-red);
+  -webkit-text-fill-color: currentColor;
 }
 
 @keyframes bus-route {
@@ -297,6 +374,12 @@ body {
     left: 100%;
     transform: translateX(110%);
   }
+}
+
+@keyframes bus-wheel-roll {
+  0% { transform: rotate(0deg); }
+  25%, 50% { transform: rotate(720deg); }
+  100% { transform: rotate(2160deg); }
 }
 
 @keyframes passenger-presence {
@@ -328,6 +411,10 @@ body {
   .artwork .bus {
     left: 33.333%;
     transform: translateX(-50%);
+    animation: none;
+  }
+
+  .artwork .bus-wheel {
     animation: none;
   }
 

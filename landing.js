@@ -9,7 +9,10 @@ const exitButton = document.querySelector("#exitGame");
 const frostCanvas = document.querySelector("#frostCanvas");
 const wipeCursor = document.querySelector("#wipeCursor");
 const cleaningStatus = document.querySelector("#cleaningStatus");
+const sharedSyncStatus = document.querySelector("#sharedSyncStatus");
 const frostContext = frostCanvas?.getContext("2d");
+const SUPABASE_URL = "https://kylnuumedxjrxhssibby.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bpYYzE9jY--Z5M07egJnOw_5DvSe5ag";
 
 if (
   !startButton ||
@@ -22,6 +25,7 @@ if (
   !frostCanvas ||
   !wipeCursor ||
   !cleaningStatus ||
+  !sharedSyncStatus ||
   !frostContext
 ) {
   throw new Error("The window-cleaning scene is missing required elements.");
@@ -33,11 +37,44 @@ let handFrame = null;
 let handTrackingSession = 0;
 let lastVideoTime = -1;
 let previousHandPoint = null;
+let previousHandGesture = null;
+let activeStroke = null;
+let supabaseClientPromise = null;
+let sharedChannel = null;
+let sharedHistoryLoaded = false;
+let drawingStrokes = [];
+let pendingRealtimeStrokes = [];
+const seenStrokeIds = new Set();
+let windowBackgroundTimeout = null;
 
 function setCleaningStatus(message) {
   if (cleaningStatus.textContent !== message) {
     cleaningStatus.textContent = message;
   }
+}
+
+function setSharedSyncStatus(message) {
+  sharedSyncStatus.textContent = message;
+  sharedSyncStatus.hidden = !message;
+}
+
+function getSupabaseClient() {
+  if (!supabaseClientPromise) {
+    supabaseClientPromise = import(
+      "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm"
+    ).then(({ createClient }) => createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    )).catch((error) => {
+      supabaseClientPromise = null;
+      throw error;
+    });
+  }
+  return supabaseClientPromise;
+}
+
+function getFrostBrushWidth() {
+  return Math.max(54, Math.min(108, window.innerWidth * 0.075));
 }
 
 function drawFrostLayer() {
@@ -70,19 +107,250 @@ function drawFrostLayer() {
   }
 }
 
-function wipeFrost(from, to) {
+function applyFrostStroke(from, to, erase, brushWidth = getFrostBrushWidth()) {
   frostContext.save();
-  frostContext.globalCompositeOperation = "destination-out";
+  frostContext.globalCompositeOperation = erase ? "destination-out" : "source-over";
   frostContext.globalAlpha = 1;
   frostContext.lineCap = "round";
   frostContext.lineJoin = "round";
-  frostContext.lineWidth = Math.max(54, Math.min(108, window.innerWidth * 0.075));
-  frostContext.strokeStyle = "#000";
+  frostContext.lineWidth = brushWidth;
+  frostContext.strokeStyle = erase ? "#000" : "rgba(235, 243, 249, 0.82)";
   frostContext.beginPath();
   frostContext.moveTo(from.x, from.y);
   frostContext.lineTo(to.x, to.y);
   frostContext.stroke();
   frostContext.restore();
+}
+
+function toNormalizedPoint(point) {
+  const width = Math.max(1, window.innerWidth);
+  const height = Math.max(1, window.innerHeight);
+  return {
+    x: Math.max(0, Math.min(1, point.x / width)),
+    y: Math.max(0, Math.min(1, point.y / height))
+  };
+}
+
+function createActiveStroke(mode, point) {
+  return {
+    id: crypto.randomUUID(),
+    mode,
+    points: [toNormalizedPoint(point)],
+    brush_size: getFrostBrushWidth() / Math.max(1, window.innerWidth),
+    created_at: new Date().toISOString()
+  };
+}
+
+function renderStoredStroke(stroke) {
+  if (
+    !stroke ||
+    !["wipe", "frost"].includes(stroke.mode) ||
+    !Array.isArray(stroke.points) ||
+    stroke.points.length < 2
+  ) {
+    return;
+  }
+
+  const size = Number(stroke.brush_size);
+  const brushWidth = Math.max(
+    54,
+    Math.min(108, (Number.isFinite(size) ? size : 0.075) * window.innerWidth)
+  );
+  const erase = stroke.mode === "wipe";
+
+  for (let index = 1; index < stroke.points.length; index += 1) {
+    const from = stroke.points[index - 1];
+    const to = stroke.points[index];
+    if (
+      !Number.isFinite(from?.x) ||
+      !Number.isFinite(from?.y) ||
+      !Number.isFinite(to?.x) ||
+      !Number.isFinite(to?.y)
+    ) {
+      continue;
+    }
+
+    applyFrostStroke(
+      { x: from.x * window.innerWidth, y: from.y * window.innerHeight },
+      { x: to.x * window.innerWidth, y: to.y * window.innerHeight },
+      erase,
+      brushWidth
+    );
+  }
+}
+
+function redrawFrostCanvas() {
+  drawFrostLayer();
+  drawingStrokes.forEach(renderStoredStroke);
+  if (activeStroke) renderStoredStroke(activeStroke);
+}
+
+function addSharedStroke(stroke, render = true) {
+  if (!stroke?.id || seenStrokeIds.has(stroke.id)) return;
+
+  seenStrokeIds.add(stroke.id);
+  drawingStrokes.push(stroke);
+  drawingStrokes.sort(
+    (first, second) => Date.parse(first.created_at) - Date.parse(second.created_at)
+  );
+  if (render) renderStoredStroke(stroke);
+}
+
+function handleRealtimeStroke(stroke, session) {
+  if (!isActiveSession(session) || !stroke?.id) return;
+  if (!sharedHistoryLoaded) {
+    pendingRealtimeStrokes.push(stroke);
+    return;
+  }
+
+  if (seenStrokeIds.has(stroke.id)) {
+    const existing = drawingStrokes.find((item) => item.id === stroke.id);
+    if (existing) Object.assign(existing, stroke);
+    return;
+  }
+
+  addSharedStroke(stroke);
+}
+
+async function saveSharedStroke(stroke) {
+  try {
+    const client = await getSupabaseClient();
+    const { data, error } = await client
+      .from("window_strokes")
+      .insert({
+        id: stroke.id,
+        mode: stroke.mode,
+        points: stroke.points,
+        brush_size: stroke.brush_size
+      })
+      .select("id, mode, points, brush_size, created_at")
+      .single();
+
+    if (error) throw error;
+    if (!data) throw new Error("Supabase returned no saved stroke.");
+
+    const existing = drawingStrokes.find((item) => item.id === data.id);
+    if (existing) Object.assign(existing, data);
+  } catch (error) {
+    console.error("Could not save the shared window stroke; keeping it locally.", error);
+    if (!cleaningScene.hidden) {
+      setSharedSyncStatus("This stroke is local only; shared storage is unavailable.");
+    }
+  }
+}
+
+function finishActiveStroke() {
+  if (!activeStroke) return;
+  const stroke = activeStroke;
+  activeStroke = null;
+
+  if (stroke.points.length < 2) return;
+
+  drawingStrokes.push(stroke);
+  seenStrokeIds.add(stroke.id);
+  void saveSharedStroke(stroke);
+}
+
+async function startSharedDrawing(session) {
+  try {
+    const client = await getSupabaseClient();
+    if (!isActiveSession(session)) return;
+
+    sharedChannel = client
+      .channel("window-strokes")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "window_strokes" },
+        (payload) => handleRealtimeStroke(payload.new, session)
+      )
+      .subscribe((status, error) => {
+        if (!isActiveSession(session)) return;
+        if (status === "SUBSCRIBED") {
+          setSharedSyncStatus("");
+        } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
+          console.error("Live shared drawing updates are unavailable.", error ?? status);
+          setSharedSyncStatus("Live updates are unavailable; saved strokes may not appear yet.");
+        }
+      });
+
+    const { data, error } = await client
+      .from("window_strokes")
+      .select("id, mode, points, brush_size, created_at")
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+    if (!isActiveSession(session)) return;
+
+    const rowsById = new Map(drawingStrokes.map((stroke) => [stroke.id, stroke]));
+    for (const stroke of data ?? []) {
+      if (!rowsById.has(stroke.id)) rowsById.set(stroke.id, stroke);
+    }
+    for (const stroke of pendingRealtimeStrokes) {
+      if (!rowsById.has(stroke.id)) rowsById.set(stroke.id, stroke);
+    }
+
+    drawingStrokes = [...rowsById.values()].sort(
+      (first, second) => Date.parse(first.created_at) - Date.parse(second.created_at)
+    );
+    drawingStrokes.forEach((stroke) => seenStrokeIds.add(stroke.id));
+    pendingRealtimeStrokes = [];
+    sharedHistoryLoaded = true;
+    redrawFrostCanvas();
+  } catch (error) {
+    if (!isActiveSession(session)) return;
+    sharedHistoryLoaded = true;
+    pendingRealtimeStrokes.forEach((stroke) => addSharedStroke(stroke));
+    pendingRealtimeStrokes = [];
+    console.error("Could not load shared window strokes; using the local window.", error);
+    setSharedSyncStatus("Shared drawing unavailable; you can still draw locally.");
+  }
+}
+
+function jointAngleDegrees(first, joint, last) {
+  const firstVector = [
+    first.x - joint.x,
+    first.y - joint.y,
+    (first.z ?? 0) - (joint.z ?? 0)
+  ];
+  const lastVector = [
+    last.x - joint.x,
+    last.y - joint.y,
+    (last.z ?? 0) - (joint.z ?? 0)
+  ];
+  const dotProduct = firstVector.reduce(
+    (sum, component, index) => sum + component * lastVector[index],
+    0
+  );
+  const magnitude = Math.hypot(...firstVector) * Math.hypot(...lastVector);
+
+  if (magnitude === 0) return 0;
+
+  const cosine = Math.max(-1, Math.min(1, dotProduct / magnitude));
+  return Math.acos(cosine) * (180 / Math.PI);
+}
+
+function isFingerExtended(landmarks, mcp, pip, dip, tip) {
+  return (
+    jointAngleDegrees(landmarks[mcp], landmarks[pip], landmarks[dip]) > 145 &&
+    jointAngleDegrees(landmarks[pip], landmarks[dip], landmarks[tip]) > 135
+  );
+}
+
+function detectHandGesture(landmarks) {
+  if (!landmarks || landmarks.length < 21) return null;
+
+  const indexExtended = isFingerExtended(landmarks, 5, 6, 7, 8);
+  const middleExtended = isFingerExtended(landmarks, 9, 10, 11, 12);
+  const ringExtended = isFingerExtended(landmarks, 13, 14, 15, 16);
+  const pinkyExtended = isFingerExtended(landmarks, 17, 18, 19, 20);
+
+  if (indexExtended && middleExtended && ringExtended && pinkyExtended) {
+    return "wipe";
+  }
+  if (indexExtended && !middleExtended && !ringExtended && !pinkyExtended) {
+    return "draw";
+  }
+  return null;
 }
 
 function trackHand(timestamp) {
@@ -93,12 +361,16 @@ function trackHand(timestamp) {
   ) {
     lastVideoTime = cameraVideo.currentTime;
     const result = handLandmarker.detectForVideo(cameraVideo, timestamp);
-    const indexTip = result.landmarks?.[0]?.[8];
+    const landmarks = result.landmarks?.[0];
+    const indexTip = landmarks?.[8];
+    const gesture = detectHandGesture(landmarks);
 
-    if (!indexTip) {
+    if (!indexTip || !gesture) {
+      finishActiveStroke();
       previousHandPoint = null;
+      previousHandGesture = null;
       wipeCursor.hidden = true;
-      setCleaningStatus("Show your hand to the camera. Move it left and right to clear the frost.");
+      setCleaningStatus("Open your palm to clear frost or point with one finger to draw.");
     } else {
       const point = {
         x: (1 - indexTip.x) * window.innerWidth,
@@ -108,16 +380,37 @@ function trackHand(timestamp) {
       wipeCursor.style.left = `${point.x}px`;
       wipeCursor.style.top = `${point.y}px`;
 
-      if (previousHandPoint) {
-        const horizontalMovement = Math.abs(point.x - previousHandPoint.x);
-        const verticalMovement = Math.abs(point.y - previousHandPoint.y);
-        if (horizontalMovement > 1 && horizontalMovement > verticalMovement * 0.55) {
-          wipeFrost(previousHandPoint, point);
+      if (!previousHandPoint || previousHandGesture !== gesture) {
+        finishActiveStroke();
+        activeStroke = createActiveStroke(gesture === "wipe" ? "wipe" : "frost", point);
+      } else {
+        const deltaX = point.x - previousHandPoint.x;
+        const deltaY = point.y - previousHandPoint.y;
+        const isDrawing = gesture === "draw";
+        const isMoving = isDrawing
+          ? Math.hypot(deltaX, deltaY) > 1
+          : Math.abs(deltaX) > 1 && Math.abs(deltaX) > Math.abs(deltaY) * 0.55;
+
+        if (isMoving) {
+          if (activeStroke.points.length >= 2000) {
+            finishActiveStroke();
+            activeStroke = createActiveStroke(
+              gesture === "wipe" ? "wipe" : "frost",
+              previousHandPoint
+            );
+          }
+          applyFrostStroke(previousHandPoint, point, gesture === "wipe");
+          activeStroke.points.push(toNormalizedPoint(point));
         }
       }
 
       previousHandPoint = point;
-      setCleaningStatus("Move your hand left and right to clear the frost and reveal the picture.");
+      previousHandGesture = gesture;
+      setCleaningStatus(
+        gesture === "wipe"
+          ? "Move your open palm left and right to clear the frost."
+          : "Point with one finger and move it to draw frost."
+      );
     }
   }
 
@@ -125,6 +418,8 @@ function trackHand(timestamp) {
 }
 
 function stopCamera() {
+  finishActiveStroke();
+
   if (handFrame !== null) {
     cancelAnimationFrame(handFrame);
     handFrame = null;
@@ -143,7 +438,23 @@ function stopCamera() {
   cameraVideo.pause();
   cameraVideo.srcObject = null;
   previousHandPoint = null;
+  previousHandGesture = null;
   wipeCursor.hidden = true;
+}
+
+function stopSharedDrawing() {
+  const channel = sharedChannel;
+  sharedChannel = null;
+  sharedHistoryLoaded = false;
+  pendingRealtimeStrokes = [];
+
+  if (!channel || !supabaseClientPromise) return;
+
+  void supabaseClientPromise
+    .then((client) => client.removeChannel(channel))
+    .catch((error) => {
+      console.error("Could not close the shared drawing channel.", error);
+    });
 }
 
 function isActiveSession(session) {
@@ -196,7 +507,7 @@ async function startHandTracking(session) {
     }
 
     handLandmarker = landmarker;
-    setCleaningStatus("Move your hand left and right to clear the frost and reveal the picture.");
+    setCleaningStatus("Open your palm to clear frost or point with one finger to draw.");
     handFrame = requestAnimationFrame(trackHand);
   } catch (error) {
     if (!isActiveSession(session)) return;
@@ -607,10 +918,49 @@ document.querySelectorAll(".game-start, .exit-game, .scene-arrow").forEach((cont
   });
 });
 
+function updateWindowBackgroundForLocalTime() {
+  const hour = new Date().getHours();
+  const isDaytime = hour >= 8 && hour < 18;
+  const imagePath = isDaytime
+    ? "images/guildhall-day-roof.jpg"
+    : "images/guildhall-night-roof.jpg";
+
+  if (backgroundArtwork.getAttribute("src") !== imagePath) {
+    backgroundArtwork.src = imagePath;
+  }
+  backgroundArtwork.alt = isDaytime
+    ? "An illustration of a Guildhall building in daylight"
+    : "An illustration of a Guildhall building at night";
+}
+
+function scheduleWindowBackgroundChange() {
+  if (windowBackgroundTimeout !== null) {
+    window.clearTimeout(windowBackgroundTimeout);
+  }
+
+  const now = new Date();
+  const nextChange = new Date(now);
+  if (now.getHours() < 8) {
+    nextChange.setHours(8, 0, 0, 0);
+  } else if (now.getHours() < 18) {
+    nextChange.setHours(18, 0, 0, 0);
+  } else {
+    nextChange.setDate(nextChange.getDate() + 1);
+    nextChange.setHours(8, 0, 0, 0);
+  }
+
+  windowBackgroundTimeout = window.setTimeout(() => {
+    windowBackgroundTimeout = null;
+    if (cleaningScene.hidden) return;
+    updateWindowBackgroundForLocalTime();
+    scheduleWindowBackgroundChange();
+  }, nextChange.getTime() - now.getTime());
+}
+
 startButton.addEventListener("click", () => {
   const session = ++handTrackingSession;
-  backgroundArtwork.src = "images/guildhall.jpg";
-  backgroundArtwork.alt = "An illustration of a Guildhall building";
+  updateWindowBackgroundForLocalTime();
+  scheduleWindowBackgroundChange();
   startButton.hidden = true;
   bus.hidden = true;
   passenger.hidden = true;
@@ -618,7 +968,14 @@ startButton.addEventListener("click", () => {
     arrow.hidden = true;
   });
   cleaningScene.hidden = false;
+  drawingStrokes = [];
+  seenStrokeIds.clear();
+  pendingRealtimeStrokes = [];
+  sharedHistoryLoaded = false;
+  activeStroke = null;
+  setSharedSyncStatus("");
   drawFrostLayer();
+  void startSharedDrawing(session);
   setCleaningStatus("Connecting to the camera. Please allow access.");
   void startHandTracking(session);
 });
@@ -626,8 +983,14 @@ startButton.addEventListener("click", () => {
 exitButton.addEventListener("click", () => {
   handTrackingSession += 1;
   stopCamera();
-  backgroundArtwork.src = "images/rosa.jpg";
-  backgroundArtwork.alt = "A colorful drawing of buildings along a street";
+  stopSharedDrawing();
+  setSharedSyncStatus("");
+  if (windowBackgroundTimeout !== null) {
+    window.clearTimeout(windowBackgroundTimeout);
+    windowBackgroundTimeout = null;
+  }
+  backgroundArtwork.src = "images/rosa-background.jpg";
+  backgroundArtwork.alt = "A colorful drawing of Rosa's Thai restaurant and nearby buildings";
   cleaningScene.hidden = true;
   bus.hidden = false;
   passenger.hidden = false;
@@ -636,22 +999,34 @@ exitButton.addEventListener("click", () => {
   });
   startButton.hidden = false;
 
+  const busWheels = bus.querySelectorAll(".bus-wheel");
   bus.style.animation = "none";
+  busWheels.forEach((wheel) => {
+    wheel.style.animation = "none";
+  });
   passenger.style.animation = "none";
   startButton.style.animation = "none";
   void bus.offsetWidth;
   bus.style.animation = "";
+  busWheels.forEach((wheel) => {
+    wheel.style.animation = "";
+  });
   passenger.style.animation = "";
   startButton.style.animation = "";
 });
 
 window.addEventListener("resize", () => {
   if (!cleaningScene.hidden) {
-    drawFrostLayer();
+    redrawFrostCanvas();
   }
 });
 
 window.addEventListener("pagehide", () => {
   handTrackingSession += 1;
   stopCamera();
+  stopSharedDrawing();
+  if (windowBackgroundTimeout !== null) {
+    window.clearTimeout(windowBackgroundTimeout);
+    windowBackgroundTimeout = null;
+  }
 }, { once: true });

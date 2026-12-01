@@ -1,4 +1,26 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" preserveAspectRatio="none">
-  <path d="M300 -28V828M900 -28V828" fill="none" stroke="#171717" stroke-width="28"/>
-  <path d="M-28 280H1228" fill="none" stroke="#171717" stroke-width="28"/>
+  <defs>
+    <clipPath id="frame">
+      <rect x="286" width="28" height="800"/>
+      <rect x="886" width="28" height="800"/>
+      <rect y="266" width="1200" height="28"/>
+    </clipPath>
+  </defs>
+  <path d="M300 -28V828M900 -28V828" fill="none" stroke="#B88A60" stroke-width="28"/>
+  <path d="M-28 280H1228" fill="none" stroke="#B88A60" stroke-width="28"/>
+  <g clip-path="url(#frame)" fill="none" stroke-linecap="round">
+    <g stroke="#805B3C" stroke-width="2" opacity=".32">
+      <path d="M291 0C294 86 289 159 293 242S290 411 294 496 291 663 294 800"/>
+      <path d="M306 0C303 114 309 183 305 298S309 472 305 589 309 715 306 800"/>
+      <path d="M891 0C895 104 889 193 894 289S890 463 894 557 890 707 893 800"/>
+      <path d="M907 0C903 82 909 193 905 278S909 467 905 574 908 702 906 800"/>
+      <path d="M0 271C154 274 254 268 398 272S652 276 798 271 1047 275 1200 271"/>
+      <path d="M0 288C176 284 300 290 449 286S704 283 853 287 1062 284 1200 288"/>
+    </g>
+    <g stroke="#E8C9A3" stroke-width="1.2" opacity=".6">
+      <path d="M298 0C301 102 296 205 300 307S297 514 301 615 298 729 300 800"/>
+      <path d="M898 0C901 110 896 207 900 313S897 516 901 618 898 725 900 800"/>
+      <path d="M0 277C167 280 299 275 456 278S735 281 890 277 1074 279 1200 276"/>
+    </g>
+  </g>
 </svg>

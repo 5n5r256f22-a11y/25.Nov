@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 60">
+  <defs>
+    <mask id="pastel">
+      <path d="m8 18 8-2 2 5 28-3-1-10 6 3 21 17-3 4-18 20-6 2 1-11-28-2-2 4-7-2 2-7-4-4 3-5Z" fill="#fff"/>
+      <g fill="none" stroke="#000" stroke-linecap="round" stroke-width="1.4" opacity=".4">
+        <path d="m13 21 8-1m8 2 9-1m-21 8 11 1m5-1 8 1m-21 7 9-1m9 2 8-1"/>
+        <path d="m50 17 7 4m-6 18 8-5"/>
+      </g>
+    </mask>
+  </defs>
+  <path d="m8 18 8-2 2 5 28-3-1-10 6 3 21 17-3 4-18 20-6 2 1-11-28-2-2 4-7-2 2-7-4-4 3-5Z" fill="#F5EACF" mask="url(#pastel)"/>
+  <g fill="none" stroke="#D93627" stroke-linecap="round" stroke-width="1.4" opacity=".15">
+    <path d="m18 25 10 1m7-1 8-1m-24 13 9 1m9-1 8 1m10-21 7 5m-6 22 7-6"/>
+  </g>
+  <g fill="none" stroke="#F5EACF" stroke-linecap="round" stroke-width="2.2" opacity=".75">
+    <path d="m5 13 5 1m-2 34 6-1m58-36 4 3m-5 36 4-4"/>
+  </g>
+</svg>
