@@ -73,8 +73,13 @@ function getSupabaseClient() {
   return supabaseClientPromise;
 }
 
-function getFrostBrushWidth() {
+function getWipeBrushWidth() {
   return Math.max(54, Math.min(108, window.innerWidth * 0.075));
+}
+
+function getStrokeBrushWidth(mode) {
+  const wipeBrushWidth = getWipeBrushWidth();
+  return mode === "frost" ? wipeBrushWidth * 0.32 : wipeBrushWidth;
 }
 
 function drawFrostLayer() {
@@ -107,7 +112,7 @@ function drawFrostLayer() {
   }
 }
 
-function applyFrostStroke(from, to, erase, brushWidth = getFrostBrushWidth()) {
+function applyFrostStroke(from, to, erase, brushWidth = getWipeBrushWidth()) {
   frostContext.save();
   frostContext.globalCompositeOperation = erase ? "destination-out" : "source-over";
   frostContext.globalAlpha = 1;
@@ -136,7 +141,7 @@ function createActiveStroke(mode, point) {
     id: crypto.randomUUID(),
     mode,
     points: [toNormalizedPoint(point)],
-    brush_size: getFrostBrushWidth() / Math.max(1, window.innerWidth),
+    brush_size: getStrokeBrushWidth(mode) / Math.max(1, window.innerWidth),
     created_at: new Date().toISOString()
   };
 }
@@ -152,10 +157,9 @@ function renderStoredStroke(stroke) {
   }
 
   const size = Number(stroke.brush_size);
-  const brushWidth = Math.max(
-    54,
-    Math.min(108, (Number.isFinite(size) ? size : 0.075) * window.innerWidth)
-  );
+  const brushWidth = Number.isFinite(size)
+    ? Math.max(1, Math.min(getWipeBrushWidth(), size * window.innerWidth))
+    : getStrokeBrushWidth(stroke.mode);
   const erase = stroke.mode === "wipe";
 
   for (let index = 1; index < stroke.points.length; index += 1) {
@@ -376,13 +380,14 @@ function trackHand(timestamp) {
         x: (1 - indexTip.x) * window.innerWidth,
         y: indexTip.y * window.innerHeight
       };
+      const strokeMode = gesture === "wipe" ? "wipe" : "frost";
       wipeCursor.hidden = false;
       wipeCursor.style.left = `${point.x}px`;
       wipeCursor.style.top = `${point.y}px`;
 
       if (!previousHandPoint || previousHandGesture !== gesture) {
         finishActiveStroke();
-        activeStroke = createActiveStroke(gesture === "wipe" ? "wipe" : "frost", point);
+        activeStroke = createActiveStroke(strokeMode, point);
       } else {
         const deltaX = point.x - previousHandPoint.x;
         const deltaY = point.y - previousHandPoint.y;
@@ -394,12 +399,14 @@ function trackHand(timestamp) {
         if (isMoving) {
           if (activeStroke.points.length >= 2000) {
             finishActiveStroke();
-            activeStroke = createActiveStroke(
-              gesture === "wipe" ? "wipe" : "frost",
-              previousHandPoint
-            );
+            activeStroke = createActiveStroke(strokeMode, previousHandPoint);
           }
-          applyFrostStroke(previousHandPoint, point, gesture === "wipe");
+          applyFrostStroke(
+            previousHandPoint,
+            point,
+            gesture === "wipe",
+            getStrokeBrushWidth(strokeMode)
+          );
           activeStroke.points.push(toNormalizedPoint(point));
         }
       }
