@@ -3,24 +3,8 @@
 }
 
 @font-face {
-  font-family: "Fredoka";
-  src: url("fonts/Fredoka-Regular.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Fredoka";
-  src: url("fonts/Fredoka-SemiBold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 600;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Schoolbell";
-  src: url("fonts/Schoolbell-Regular.ttf") format("truetype");
+  font-family: "Jin Jay";
+  src: url("fonts/JinJay-Regular.otf") format("opentype");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
@@ -28,8 +12,9 @@
 
 :root {
   --game-accent: #15803d;
-  --intro-red: #D93627;
-  --game-cursor: url("images/oil-pastel-cursor.svg") 4 3, auto;
+  --text-color: #000;
+  --original-text-color: #D93627;
+  --game-cursor: url("images/bus-cursor.png") 48 23, auto;
 }
 
 html,
@@ -45,6 +30,7 @@ body {
   min-height: 100svh;
   overflow: hidden;
   background: #d8d1bd;
+  color: var(--text-color);
   cursor: var(--game-cursor);
 }
 
@@ -56,6 +42,10 @@ body {
   min-height: 100vh;
   min-height: 100svh;
   place-items: center;
+}
+
+.artwork[hidden] {
+  display: none;
 }
 
 .artwork .background-artwork {
@@ -111,54 +101,199 @@ body {
   bottom: 7vh;
   left: 33.333%;
   width: auto;
-  height: min(21vh, 185px);
+  height: min(21.168vh, 186.48px);
   object-fit: contain;
   transform: translateX(-50%);
+  filter: brightness(1.12);
   opacity: 0;
   animation: passenger-presence 20s linear infinite;
   pointer-events: none;
 }
 
-.scene-arrow {
+.bus-mark-button {
   position: fixed;
-  z-index: 3;
-  top: 50%;
-  display: grid;
-  width: 3.75rem;
-  height: 3.75rem;
-  place-items: center;
-  text-decoration: none;
+  z-index: 4;
+  top: clamp(1rem, 3vw, 2rem);
+  right: clamp(1rem, 3vw, 2rem);
+  width: clamp(3.5rem, 8vw, 6rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
   cursor: var(--game-cursor);
-  transform: translateY(-50%);
-  transition: filter 180ms ease, transform 180ms ease;
+  transition: transform 180ms ease, filter 180ms ease;
 }
 
-.scene-arrow[hidden] {
+.bus-mark-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.bus-mark-button:hover,
+.bus-mark-button:focus-visible {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.18));
+  transform: scale(1.08);
+}
+
+.bus-mark-button:focus-visible,
+.route-page-back:focus-visible {
+  outline: 2px solid var(--original-text-color);
+  outline-offset: 5px;
+}
+
+.route-page[hidden] {
   display: none;
 }
 
-.scene-arrow::before {
-  content: "";
-  width: 5.39rem;
-  height: 4.07rem;
-  background: url("images/oil-pastel-arrow.svg") center / contain no-repeat;
+.route-page {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 5rem 1rem 1rem;
+  background: #d8d1bd;
+  cursor: var(--game-cursor);
 }
 
-.scene-arrow:hover {
-  filter: brightness(1.14);
-  transform: translateY(-50%) scale(1.1);
+.route-page-back {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+  padding: 0.5rem 0.9rem;
+  border: 0;
+  background: transparent;
+  color: var(--original-text-color);
+  font: 400 1rem "Jin Jay", sans-serif;
+  cursor: var(--game-cursor);
 }
 
-.scene-arrow-left::before {
-  transform: scaleX(-1);
+.route-map-frame {
+  width: min(88vw, 1100px);
+  max-height: 78svh;
+  aspect-ratio: 1.32;
+  border: 5px solid rgba(69, 65, 58, 0.86);
+  border-radius: 7px;
+  background: #e8e4d7;
+  box-shadow: 0 2px 6px rgba(34, 31, 26, 0.1);
 }
 
-.scene-arrow-left {
-  left: clamp(1rem, 3vw, 3rem);
+.route-map-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.scene-arrow-right {
-  right: clamp(1rem, 3vw, 3rem);
+.route-map-lines {
+  fill: none;
+  stroke: #625e55;
+  stroke-dasharray: 2 20;
+  stroke-linecap: round;
+  stroke-width: 7;
+  opacity: 0.82;
+}
+
+.route-map-stations path {
+  fill: none;
+  stroke: #514d46;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 5;
+  opacity: 0.82;
+}
+
+.route-map-stations path + path {
+  stroke-width: 3;
+  opacity: 0.48;
+}
+
+#routeStationA {
+  cursor: var(--game-cursor);
+}
+
+#routeStationA:hover path,
+#routeStationA:focus-visible path {
+  stroke: var(--original-text-color);
+  opacity: 1;
+}
+
+#routeStationC {
+  cursor: var(--game-cursor);
+}
+
+#routeStationC:hover path,
+#routeStationC:focus-visible path {
+  stroke: var(--original-text-color);
+  opacity: 1;
+}
+
+.route-map-stations text {
+  fill: #38352f;
+  font: 400 38px "Jin Jay", sans-serif;
+  text-anchor: middle;
+}
+
+.route-scene-c[hidden] {
+  display: none;
+}
+
+.route-scene-c {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: #d8d1bd;
+  cursor: var(--game-cursor);
+}
+
+.route-scene-artwork {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.route-c-character {
+  position: absolute;
+  z-index: 1;
+  bottom: 26%;
+  left: 11%;
+  width: auto;
+  height: min(28.224vh, 248.64px);
+  max-width: 36.96vw;
+  object-fit: contain;
+  filter: brightness(1.12);
+  pointer-events: none;
+}
+
+.route-c-map-button {
+  z-index: 5;
+}
+
+.cursor-trail-layer {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cursor-trail {
+  position: fixed;
+  display: block;
+  width: 16.8px;
+  height: 16.8px;
+  object-fit: contain;
+  opacity: 0.78;
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: cursor-trail-fade 2.4s ease-out forwards;
+  will-change: opacity, transform;
 }
 
 .game-start,
@@ -171,18 +306,20 @@ body {
 }
 
 .oil-pastel-text {
-  color: var(--intro-red);
-  -webkit-text-stroke: 0.28px var(--intro-red);
+  background: none;
+  color: var(--text-color);
+  -webkit-text-fill-color: var(--text-color);
+  -webkit-text-stroke: 0.28px var(--text-color);
 }
 
-@supports (background-clip: text) or (-webkit-background-clip: text) {
-  .oil-pastel-text {
-    background: url("images/oil-pastel-texture.svg") center / 18px 18px;
-    background-clip: text;
-    color: transparent;
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-  }
+.exit-game .oil-pastel-text {
+  color: var(--original-text-color);
+  -webkit-text-fill-color: var(--original-text-color);
+  -webkit-text-stroke: 0.28px var(--original-text-color);
+}
+
+.original-text-color {
+  color: var(--original-text-color);
 }
 
 .game-start {
@@ -194,9 +331,9 @@ body {
   border: none;
   border-radius: 999px;
   background-color: transparent;
-  color: var(--intro-red);
+  color: var(--text-color);
   box-shadow: none;
-  font: 400 1.1rem "Schoolbell", cursive;
+  font: 400 1.1rem "Jin Jay", sans-serif;
   cursor: var(--game-cursor);
   opacity: 0;
   visibility: hidden;
@@ -211,6 +348,17 @@ body {
   background-color: transparent;
   filter: brightness(1.1);
   transform: translate(-50%, -50%) scale(2.475);
+}
+
+.route-c-game-start[hidden] {
+  display: none;
+}
+
+.route-c-game-start {
+  animation: none;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .cleaning-scene[hidden] {
@@ -242,8 +390,8 @@ body {
   border: none;
   border-radius: 999px;
   background-color: transparent;
-  color: var(--intro-red);
-  font: 400 0.95rem "Schoolbell", cursive;
+  color: var(--text-color);
+  font: 400 0.95rem "Jin Jay", sans-serif;
   cursor: var(--game-cursor);
   transform: scale(1.5);
   transform-origin: top right;
@@ -309,6 +457,10 @@ body {
   transform: translate(-50%, -50%);
 }
 
+.wipe-cursor-pointing {
+  transform: translate(-18.5%, 0);
+}
+
 .wipe-cursor[hidden] {
   display: none;
 }
@@ -324,20 +476,20 @@ body {
   border: 1px solid rgba(245, 197, 66, 0.72);
   border-radius: 12px;
   background: rgba(245, 234, 207, 0.82);
-  color: var(--intro-red);
+  color: var(--text-color);
   text-align: center;
   transform: translateX(-50%);
   pointer-events: none;
 }
 
 .cleaning-status {
-  font: 600 clamp(0.95rem, 2.4vw, 1.2rem)/1.4 "Fredoka", sans-serif;
+  font: 400 clamp(0.95rem, 2.4vw, 1.2rem)/1.4 "Jin Jay", sans-serif;
 }
 
 .shared-sync-status {
   margin: 0.35rem 0 0;
-  color: var(--intro-red);
-  font: 400 0.82rem/1.35 "Schoolbell", cursive;
+  color: var(--text-color);
+  font: 400 0.82rem/1.35 "Jin Jay", sans-serif;
 }
 
 .shared-sync-status[hidden] {
@@ -348,14 +500,15 @@ body {
   display: inline-block;
   max-width: 100%;
   margin: 0.5rem 0 0;
-  color: var(--intro-red);
-  font: 400 0.9rem/1.35 "Schoolbell", cursive;
+  color: var(--text-color);
+  font: 400 0.9rem/1.35 "Jin Jay", sans-serif;
 }
 
 .cleaning-privacy .oil-pastel-text {
   background: none;
-  color: var(--intro-red);
+  color: var(--original-text-color);
   -webkit-text-fill-color: currentColor;
+  -webkit-text-stroke: 0.28px var(--original-text-color);
 }
 
 @keyframes bus-route {
@@ -407,6 +560,13 @@ body {
   }
 }
 
+@keyframes cursor-trail-fade {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.82);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .artwork .bus {
     left: 33.333%;
@@ -428,9 +588,40 @@ body {
   .game-start {
     animation-delay: 0s;
   }
+
+  .cursor-trail {
+    animation-duration: 1.2s;
+  }
 }
 
 @media (max-width: 600px) {
+  .bus-mark-button {
+    width: 3.5rem;
+  }
+
+  .route-page {
+    padding: 4.5rem 0.5rem 0.5rem;
+  }
+
+  .route-map-frame {
+    width: 96vw;
+    max-height: 72svh;
+    aspect-ratio: 1.05;
+  }
+
+  .route-map-lines {
+    stroke-width: 10;
+    stroke-dasharray: 2 24;
+  }
+
+  .route-map-stations path {
+    stroke-width: 7;
+  }
+
+  .route-map-stations path + path {
+    stroke-width: 4;
+  }
+
   .cleaning-hud {
     top: auto;
     bottom: 1.5rem;

@@ -3,7 +3,61 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>New Game</title>
+  <meta name="theme-color" content="#d8d1bd">
+  <title>Berry Shake</title>
+  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="new-game.css?v=17">
 </head>
-<body></body>
+<body>
+  <main class="berry-game">
+    <div class="game-background" aria-hidden="true">
+      <img id="gameBackground" src="images/route-c-scene.jpg" alt="">
+    </div>
+    <header class="game-header">
+      <div class="berry-counter" id="berryCounter" role="img" aria-label="0 berries collected" hidden>
+        <img src="images/berry.png" alt="" aria-hidden="true">
+        <span id="liveBerryCount">0</span>
+      </div>
+      <button class="exit-game" id="exitGame" type="button">Exit</button>
+    </header>
+
+    <p class="game-instructions">Raise both arms and shake quickly from side to side.<br>The faster you move, the more berries you pick.</p>
+
+    <section class="match-area" aria-label="Solo berry picking game">
+      <div class="tree-panel">
+        <figure class="tree-stage">
+          <img class="berry-tree" src="images/berry-tree-transparent.png" alt="A colorful orange tree">
+          <div class="tree-berries" id="treeBerries" aria-hidden="true"></div>
+          <img class="berry-basket-decoration" id="berryBasket" src="images/berry-basket-empty.png" alt="" aria-hidden="true">
+        </figure>
+        <button class="start-game-button" id="startGame" type="button">Start game</button>
+      </div>
+
+      <section class="player-stage" id="playerStage" aria-label="Player camera view">
+        <div class="game-timer" id="gameTimer" aria-label="20 seconds remaining">00:20</div>
+        <video class="game-camera" id="gameCamera" autoplay playsinline muted aria-hidden="true"></video>
+        <div class="camera-placeholder" id="cameraPlaceholder" aria-hidden="true">
+          <img src="images/bus-driver-character-2.png" alt="">
+          <span>Your camera view appears here</span>
+        </div>
+        <p class="player-state" id="playerState" role="status">Ready to play</p>
+      </section>
+
+      <section class="score-panel" id="scorePanel" aria-label="Berry score" hidden>
+        <div class="score-content">
+          <p class="score-label">YOUR BERRIES</p>
+          <p class="player-score"><span id="playerScore">0</span></p>
+          <p class="score-record">PERSONAL RECORD <span id="bestScore">0</span></p>
+        </div>
+      </section>
+    </section>
+
+    <footer class="game-footer">
+      <p class="game-status" id="gameStatus" role="status" aria-live="polite">Allow camera access, then start the 20-second round.</p>
+    </footer>
+
+  </main>
+  <div class="cursor-trail-layer" id="berryTrailLayer" aria-hidden="true"></div>
+  <script type="module" src="new-game.js?v=11"></script>
+</body>
 </html>

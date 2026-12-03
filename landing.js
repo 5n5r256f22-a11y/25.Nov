@@ -1,8 +1,17 @@
 const startButton = document.querySelector(".game-start");
+const artwork = document.querySelector(".artwork");
 const backgroundArtwork = document.querySelector(".background-artwork");
 const bus = document.querySelector(".bus");
 const passenger = document.querySelector(".passenger");
-const sceneArrows = document.querySelectorAll(".scene-arrow");
+const busMarkButton = document.querySelector("#busMarkButton");
+const routePage = document.querySelector("#routePage");
+const routePageBack = document.querySelector("#routePageBack");
+const routeStationA = document.querySelector("#routeStationA");
+const routeStationC = document.querySelector("#routeStationC");
+const routeSceneC = document.querySelector("#routeSceneC");
+const routeSceneArtwork = document.querySelector(".route-scene-artwork");
+const routeSceneCMapButton = document.querySelector("#routeSceneCMapButton");
+const routeCGameStart = document.querySelector("#routeCGameStart");
 const cleaningScene = document.querySelector("#cleaningScene");
 const cameraVideo = document.querySelector("#handCamera");
 const exitButton = document.querySelector("#exitGame");
@@ -10,15 +19,32 @@ const frostCanvas = document.querySelector("#frostCanvas");
 const wipeCursor = document.querySelector("#wipeCursor");
 const cleaningStatus = document.querySelector("#cleaningStatus");
 const sharedSyncStatus = document.querySelector("#sharedSyncStatus");
+const cursorTrailLayer = document.querySelector("#cursorTrailLayer");
 const frostContext = frostCanvas?.getContext("2d");
 const SUPABASE_URL = "https://kylnuumedxjrxhssibby.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bpYYzE9jY--Z5M07egJnOw_5DvSe5ag";
+const GAME_RESET_DELAY = 5 * 60 * 1000;
+const CURSOR_TRAIL_SPACING = 20;
+const MAX_CURSOR_TRAILS = 180;
+const HAND_LOSS_GRACE_MS = 100;
+const CAMERA_PERMISSION_STATUS = "Connecting to the camera. Please allow access.";
+const ROUTE_C_GAME_START_DELAY = 3000;
 
 if (
   !startButton ||
+  !artwork ||
   !backgroundArtwork ||
   !bus ||
   !passenger ||
+  !busMarkButton ||
+  !routePage ||
+  !routePageBack ||
+  !routeStationA ||
+  !routeStationC ||
+  !routeSceneC ||
+  !routeSceneArtwork ||
+  !routeSceneCMapButton ||
+  !routeCGameStart ||
   !cleaningScene ||
   !cameraVideo ||
   !exitButton ||
@@ -26,9 +52,88 @@ if (
   !wipeCursor ||
   !cleaningStatus ||
   !sharedSyncStatus ||
+  !cursorTrailLayer ||
   !frostContext
 ) {
   throw new Error("The window-cleaning scene is missing required elements.");
+}
+
+let routeCGameStartTimeout = null;
+
+function closeRoutePage() {
+  if (routePage.hidden) return;
+  routePage.hidden = true;
+  artwork.hidden = false;
+  busMarkButton.focus();
+}
+
+function openRouteSceneC() {
+  routePage.hidden = true;
+  updateRouteSceneForLocalTime();
+  routeCGameStart.hidden = true;
+  routeSceneC.hidden = false;
+  routeSceneCMapButton.focus();
+  routeCGameStartTimeout = window.setTimeout(() => {
+    routeCGameStartTimeout = null;
+    if (!routeSceneC.hidden) {
+      routeCGameStart.hidden = false;
+    }
+  }, ROUTE_C_GAME_START_DELAY);
+}
+
+function closeRouteSceneC() {
+  if (routeSceneC.hidden) return;
+  routeSceneC.hidden = true;
+  if (routeCGameStartTimeout !== null) {
+    window.clearTimeout(routeCGameStartTimeout);
+    routeCGameStartTimeout = null;
+  }
+  routeCGameStart.hidden = true;
+  routePage.hidden = false;
+  routeStationC.focus();
+}
+
+busMarkButton.addEventListener("click", () => {
+  artwork.hidden = true;
+  routePage.hidden = false;
+  routePageBack.focus();
+});
+
+routePageBack.addEventListener("click", closeRoutePage);
+
+routeStationA.addEventListener("click", closeRoutePage);
+routeStationA.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    closeRoutePage();
+  }
+});
+
+routeStationC.addEventListener("click", openRouteSceneC);
+routeStationC.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    openRouteSceneC();
+  }
+});
+
+routeSceneCMapButton.addEventListener("click", closeRouteSceneC);
+
+routeCGameStart.addEventListener("click", () => {
+  window.location.assign("new-game.html");
+});
+
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (!routeSceneC.hidden) {
+    closeRouteSceneC();
+    return;
+  }
+  closeRoutePage();
+});
+
+if (window.location.hash === "#route-c") {
+  openRouteSceneC();
 }
 
 let cameraStream = null;
@@ -36,6 +141,7 @@ let handLandmarker = null;
 let handFrame = null;
 let handTrackingSession = 0;
 let lastVideoTime = -1;
+let lastHandDetectionAt = 0;
 let previousHandPoint = null;
 let previousHandGesture = null;
 let activeStroke = null;
@@ -46,8 +152,31 @@ let drawingStrokes = [];
 let pendingRealtimeStrokes = [];
 const seenStrokeIds = new Set();
 let windowBackgroundTimeout = null;
+let busSceneBackgroundTimeout = null;
+let gameResetTimeout = null;
+let gameStartedAt = null;
+let gameResetAt = null;
+let gameHasReset = false;
+let gameParticipantId = null;
+let sharedPresenceInitialized = false;
+let lastStrokeBroadcastAt = 0;
+let broadcastErrorReported = false;
+let lastCursorTrailPoint = null;
 
 function setCleaningStatus(message) {
+  if (message === CAMERA_PERMISSION_STATUS) {
+    if (cleaningStatus.textContent === message) return;
+
+    const permissionSentence = document.createElement("span");
+    permissionSentence.className = "original-text-color";
+    permissionSentence.textContent = "Please allow access.";
+    cleaningStatus.replaceChildren(
+      document.createTextNode("Connecting to the camera. "),
+      permissionSentence
+    );
+    return;
+  }
+
   if (cleaningStatus.textContent !== message) {
     cleaningStatus.textContent = message;
   }
@@ -56,6 +185,318 @@ function setCleaningStatus(message) {
 function setSharedSyncStatus(message) {
   sharedSyncStatus.textContent = message;
   sharedSyncStatus.hidden = !message;
+}
+
+function addCursorTrailMark(x, y) {
+  const mark = document.createElement("img");
+  mark.className = "cursor-trail";
+  mark.src = "images/bus-wheel.png";
+  mark.alt = "";
+  mark.setAttribute("aria-hidden", "true");
+  mark.style.left = `${x}px`;
+  mark.style.top = `${y}px`;
+  mark.addEventListener("animationend", () => mark.remove(), { once: true });
+  cursorTrailLayer.append(mark);
+
+  while (cursorTrailLayer.childElementCount > MAX_CURSOR_TRAILS) {
+    cursorTrailLayer.firstElementChild?.remove();
+  }
+}
+
+function leaveCursorTrail(event) {
+  if (event.pointerType !== "mouse") return;
+
+  const currentPoint = { x: event.clientX, y: event.clientY };
+  if (!lastCursorTrailPoint) {
+    lastCursorTrailPoint = currentPoint;
+    addCursorTrailMark(currentPoint.x, currentPoint.y);
+    return;
+  }
+
+  const deltaX = currentPoint.x - lastCursorTrailPoint.x;
+  const deltaY = currentPoint.y - lastCursorTrailPoint.y;
+  const distance = Math.hypot(deltaX, deltaY);
+  const markCount = Math.floor(distance / CURSOR_TRAIL_SPACING);
+  if (markCount === 0) return;
+
+  for (let index = 1; index <= markCount; index += 1) {
+    const progress = (index * CURSOR_TRAIL_SPACING) / distance;
+    addCursorTrailMark(
+      lastCursorTrailPoint.x + deltaX * progress,
+      lastCursorTrailPoint.y + deltaY * progress
+    );
+  }
+
+  const consumedDistance = markCount * CURSOR_TRAIL_SPACING;
+  lastCursorTrailPoint = {
+    x: lastCursorTrailPoint.x + deltaX * (consumedDistance / distance),
+    y: lastCursorTrailPoint.y + deltaY * (consumedDistance / distance)
+  };
+}
+
+function scheduleGameReset(session) {
+  if (gameResetTimeout !== null) {
+    window.clearTimeout(gameResetTimeout);
+    gameResetTimeout = null;
+  }
+  if (gameHasReset || gameStartedAt === null) return;
+
+  gameResetAt = gameStartedAt + GAME_RESET_DELAY;
+  const expectedResetAt = gameResetAt;
+  gameResetTimeout = window.setTimeout(() => {
+    gameResetTimeout = null;
+    void resetSharedWindow(session, expectedResetAt, true);
+  }, Math.max(0, expectedResetAt - Date.now()));
+}
+
+function clearLocalSharedDrawing() {
+  activeStroke = null;
+  drawingStrokes = [];
+  seenStrokeIds.clear();
+  pendingRealtimeStrokes = [];
+  previousHandPoint = null;
+  previousHandGesture = null;
+  wipeCursor.hidden = true;
+  redrawFrostCanvas();
+}
+
+async function deleteSharedStrokesBefore(timestamp) {
+  const client = await getSupabaseClient();
+  const { error } = await client
+    .from("window_strokes")
+    .delete()
+    .lt("created_at", new Date(timestamp).toISOString());
+
+  if (error) throw error;
+}
+
+async function trackSharedGamePresence(session) {
+  if (!isActiveSession(session) || !sharedChannel || gameStartedAt === null) return;
+
+  const status = await sharedChannel.track({
+    participantId: gameParticipantId,
+    startedAt: gameStartedAt,
+    resetAt: gameHasReset ? gameResetAt : null
+  });
+  if (status !== "ok") {
+    throw new Error(`Could not update shared game presence: ${status}.`);
+  }
+}
+
+function getSharedGameParticipants() {
+  if (!sharedChannel) return [];
+
+  return Object.values(sharedChannel.presenceState())
+    .flat()
+    .filter((participant) =>
+      participant &&
+      typeof participant.participantId === "string" &&
+      Number.isFinite(Number(participant.startedAt))
+    );
+}
+
+async function reconcileSharedGamePresence(session) {
+  if (!isActiveSession(session) || !sharedChannel) return;
+
+  const participants = getSharedGameParticipants();
+  const otherParticipants = participants.filter(
+    (participant) => participant.participantId !== gameParticipantId
+  );
+  const participantStartedAt = participants
+    .map((participant) => Number(participant.startedAt))
+    .filter(Number.isFinite);
+  const resetTimes = participants
+    .map((participant) => Number(participant.resetAt))
+    .filter((timestamp) => Number.isFinite(timestamp) && timestamp > 0);
+
+  if (!sharedPresenceInitialized) {
+    sharedPresenceInitialized = true;
+    if (otherParticipants.length === 0) {
+      try {
+        await deleteSharedStrokesBefore(gameStartedAt);
+      } catch (error) {
+        console.error("Could not clear previous shared window strokes.", error);
+        setSharedSyncStatus("The window is reset locally, but previous shared drawings could not be cleared.");
+      }
+    } else if (participantStartedAt.length > 0) {
+      gameStartedAt = Math.min(...participantStartedAt);
+    }
+  } else if (participantStartedAt.length > 0) {
+    gameStartedAt = Math.min(gameStartedAt, ...participantStartedAt);
+  }
+
+  const completedResetAt = resetTimes.length > 0
+    ? Math.min(...resetTimes)
+    : gameHasReset
+      ? gameResetAt
+      : null;
+  if (completedResetAt !== null) {
+    gameHasReset = true;
+    gameResetAt = completedResetAt;
+    if (gameResetTimeout !== null) {
+      window.clearTimeout(gameResetTimeout);
+      gameResetTimeout = null;
+    }
+  } else {
+    scheduleGameReset(session);
+  }
+
+  await trackSharedGamePresence(session);
+}
+
+function broadcastSharedEvent(event, payload) {
+  if (!sharedChannel) return;
+
+  void sharedChannel.send({ type: "broadcast", event, payload }).then((status) => {
+    if (status !== "ok") throw new Error(`Realtime broadcast returned ${status}.`);
+    broadcastErrorReported = false;
+  }).catch((error) => {
+    console.error(`Could not broadcast ${event}.`, error);
+    if (!broadcastErrorReported && !cleaningScene.hidden) {
+      setSharedSyncStatus("Live updates are unavailable; shared changes may be delayed.");
+      broadcastErrorReported = true;
+    }
+  });
+}
+
+function broadcastStrokePoint(stroke, point, force = false) {
+  const now = performance.now();
+  if (!force && now - lastStrokeBroadcastAt < 80) return;
+  lastStrokeBroadcastAt = now;
+  broadcastSharedEvent("stroke-point", {
+    id: stroke.id,
+    mode: stroke.mode,
+    point,
+    brush_size: stroke.brush_size,
+    created_at: stroke.created_at
+  });
+}
+
+function handleSharedStrokePoint(payload, session) {
+  if (
+    !isActiveSession(session) ||
+    !payload?.id ||
+    !["wipe", "frost"].includes(payload.mode) ||
+    !Number.isFinite(payload.point?.x) ||
+    !Number.isFinite(payload.point?.y)
+  ) {
+    return;
+  }
+
+  const pointCreatedAt = Date.parse(payload.created_at);
+  const cutoff = gameHasReset ? gameResetAt : gameStartedAt;
+  if (
+    Number.isFinite(cutoff) &&
+    Number.isFinite(pointCreatedAt) &&
+    pointCreatedAt < cutoff
+  ) {
+    return;
+  }
+
+  const stroke = drawingStrokes.find((item) => item.id === payload.id);
+  if (stroke?.completed || activeStroke?.id === payload.id) return;
+
+  const point = {
+    x: Math.max(0, Math.min(1, payload.point.x)),
+    y: Math.max(0, Math.min(1, payload.point.y))
+  };
+  if (!stroke) {
+    const newStroke = {
+      id: payload.id,
+      mode: payload.mode,
+      points: [point],
+      brush_size: payload.brush_size,
+      created_at: payload.created_at || new Date().toISOString()
+    };
+    addSharedStroke(newStroke, false);
+    return;
+  }
+
+  const previousPoint = stroke.points.at(-1);
+  if (!previousPoint) {
+    stroke.points.push(point);
+    return;
+  }
+  if (previousPoint.x === point.x && previousPoint.y === point.y) return;
+
+  stroke.points.push(point);
+  const requestedBrushWidth = Number(stroke.brush_size) * window.innerWidth;
+  applyFrostStroke(
+    { x: previousPoint.x * window.innerWidth, y: previousPoint.y * window.innerHeight },
+    { x: point.x * window.innerWidth, y: point.y * window.innerHeight },
+    stroke.mode === "wipe",
+    Number.isFinite(requestedBrushWidth)
+      ? Math.max(1, Math.min(getWipeBrushWidth(), requestedBrushWidth))
+      : getStrokeBrushWidth(stroke.mode)
+  );
+}
+
+function handleSharedWindowReset(payload, session) {
+  if (!isActiveSession(session)) return;
+
+  const resetAt = Number(payload?.resetAt);
+  const startedAt = Number(payload?.startedAt);
+  if (
+    !Number.isFinite(resetAt) ||
+    resetAt <= 0 ||
+    !Number.isFinite(startedAt) ||
+    startedAt <= 0 ||
+    resetAt !== startedAt + GAME_RESET_DELAY
+  ) {
+    return;
+  }
+
+  const sharedSessionMatches = startedAt === gameStartedAt ||
+    getSharedGameParticipants().some(
+      (participant) => Number(participant.startedAt) === startedAt
+    );
+  if (!sharedSessionMatches) return;
+
+  if (gameHasReset && gameResetAt <= resetAt) return;
+  gameStartedAt = startedAt;
+  gameHasReset = true;
+  gameResetAt = resetAt;
+  if (gameResetTimeout !== null) {
+    window.clearTimeout(gameResetTimeout);
+    gameResetTimeout = null;
+  }
+  clearLocalSharedDrawing();
+  void trackSharedGamePresence(session).catch((error) => {
+    console.error("Could not update shared game reset presence.", error);
+  });
+}
+
+async function resetSharedWindow(session, resetAt, broadcast) {
+  if (
+    !isActiveSession(session) ||
+    gameHasReset ||
+    gameStartedAt === null ||
+    resetAt !== gameStartedAt + GAME_RESET_DELAY
+  ) {
+    return;
+  }
+
+  gameHasReset = true;
+  gameResetAt = resetAt;
+  if (gameResetTimeout !== null) {
+    window.clearTimeout(gameResetTimeout);
+    gameResetTimeout = null;
+  }
+  clearLocalSharedDrawing();
+
+  if (broadcast) {
+    broadcastSharedEvent("window-reset", { startedAt: gameStartedAt, resetAt });
+  }
+  void trackSharedGamePresence(session).catch((error) => {
+    console.error("Could not update shared game reset presence.", error);
+  });
+
+  try {
+    await deleteSharedStrokesBefore(resetAt);
+  } catch (error) {
+    console.error("Could not clear shared window strokes after the timed reset.", error);
+    setSharedSyncStatus("The window reset here, but shared saved drawings could not be cleared.");
+  }
 }
 
 function getSupabaseClient() {
@@ -85,7 +526,7 @@ function getStrokeBrushWidth(mode) {
 function drawFrostLayer() {
   const width = window.innerWidth;
   const height = window.innerHeight;
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
 
   frostCanvas.width = Math.round(width * pixelRatio);
   frostCanvas.height = Math.round(height * pixelRatio);
@@ -113,7 +554,6 @@ function drawFrostLayer() {
 }
 
 function applyFrostStroke(from, to, erase, brushWidth = getWipeBrushWidth()) {
-  frostContext.save();
   frostContext.globalCompositeOperation = erase ? "destination-out" : "source-over";
   frostContext.globalAlpha = 1;
   frostContext.lineCap = "round";
@@ -124,7 +564,6 @@ function applyFrostStroke(from, to, erase, brushWidth = getWipeBrushWidth()) {
   frostContext.moveTo(from.x, from.y);
   frostContext.lineTo(to.x, to.y);
   frostContext.stroke();
-  frostContext.restore();
 }
 
 function toNormalizedPoint(point) {
@@ -202,6 +641,15 @@ function addSharedStroke(stroke, render = true) {
 
 function handleRealtimeStroke(stroke, session) {
   if (!isActiveSession(session) || !stroke?.id) return;
+  const cutoff = gameHasReset ? gameResetAt : gameStartedAt;
+  if (
+    Number.isFinite(cutoff) &&
+    Number.isFinite(Date.parse(stroke.created_at)) &&
+    Date.parse(stroke.created_at) < cutoff
+  ) {
+    return;
+  }
+
   if (!sharedHistoryLoaded) {
     pendingRealtimeStrokes.push(stroke);
     return;
@@ -209,11 +657,71 @@ function handleRealtimeStroke(stroke, session) {
 
   if (seenStrokeIds.has(stroke.id)) {
     const existing = drawingStrokes.find((item) => item.id === stroke.id);
-    if (existing) Object.assign(existing, stroke);
+    if (existing) {
+      Object.assign(existing, stroke, { completed: true });
+    }
     return;
   }
 
-  addSharedStroke(stroke);
+  addSharedStroke({ ...stroke, completed: true });
+}
+
+async function initializeSharedDrawing(session) {
+  try {
+    await trackSharedGamePresence(session);
+    if (!isActiveSession(session)) return;
+
+    await reconcileSharedGamePresence(session);
+    if (!isActiveSession(session)) return;
+
+    const client = await getSupabaseClient();
+    const cutoff = gameHasReset ? gameResetAt : gameStartedAt;
+    const { data, error } = await client
+      .from("window_strokes")
+      .select("id, mode, points, brush_size, created_at")
+      .gt("created_at", new Date(cutoff).toISOString())
+      .order("created_at", { ascending: true });
+
+    if (error) throw error;
+    if (!isActiveSession(session)) return;
+
+    const currentCutoff = gameHasReset ? gameResetAt : gameStartedAt;
+    const rowsById = new Map(drawingStrokes.map((stroke) => [stroke.id, stroke]));
+    for (const stroke of data ?? []) {
+      if (Date.parse(stroke.created_at) <= currentCutoff) continue;
+      const existing = rowsById.get(stroke.id);
+      if (existing) {
+        Object.assign(existing, stroke, { completed: true });
+      } else {
+        rowsById.set(stroke.id, { ...stroke, completed: true });
+      }
+    }
+    for (const stroke of pendingRealtimeStrokes) {
+      if (Date.parse(stroke.created_at) <= currentCutoff) continue;
+      if (!rowsById.has(stroke.id)) {
+        rowsById.set(stroke.id, { ...stroke, completed: true });
+      }
+    }
+
+    drawingStrokes = [...rowsById.values()].sort(
+      (first, second) => Date.parse(first.created_at) - Date.parse(second.created_at)
+    );
+    drawingStrokes.forEach((stroke) => seenStrokeIds.add(stroke.id));
+    pendingRealtimeStrokes = [];
+    sharedHistoryLoaded = true;
+    redrawFrostCanvas();
+    await reconcileSharedGamePresence(session);
+  } catch (error) {
+    if (!isActiveSession(session)) return;
+    sharedHistoryLoaded = true;
+    const currentCutoff = gameHasReset ? gameResetAt : gameStartedAt;
+    pendingRealtimeStrokes
+      .filter((stroke) => Date.parse(stroke.created_at) > currentCutoff)
+      .forEach((stroke) => addSharedStroke({ ...stroke, completed: true }));
+    pendingRealtimeStrokes = [];
+    console.error("Could not load shared window strokes; using the local window.", error);
+    setSharedSyncStatus("Shared drawing unavailable; you can still draw locally.");
+  }
 }
 
 async function saveSharedStroke(stroke) {
@@ -234,7 +742,9 @@ async function saveSharedStroke(stroke) {
     if (!data) throw new Error("Supabase returned no saved stroke.");
 
     const existing = drawingStrokes.find((item) => item.id === data.id);
-    if (existing) Object.assign(existing, data);
+    if (existing) {
+      Object.assign(existing, data, { completed: true });
+    }
   } catch (error) {
     console.error("Could not save the shared window stroke; keeping it locally.", error);
     if (!cleaningScene.hidden) {
@@ -250,7 +760,10 @@ function finishActiveStroke() {
 
   if (stroke.points.length < 2) return;
 
-  drawingStrokes.push(stroke);
+  stroke.completed = true;
+  if (!drawingStrokes.some((item) => item.id === stroke.id)) {
+    drawingStrokes.push(stroke);
+  }
   seenStrokeIds.add(stroke.id);
   void saveSharedStroke(stroke);
 }
@@ -260,46 +773,45 @@ async function startSharedDrawing(session) {
     const client = await getSupabaseClient();
     if (!isActiveSession(session)) return;
 
+    let initializationStarted = false;
     sharedChannel = client
-      .channel("window-strokes")
+      .channel("window-strokes", {
+        config: {
+          broadcast: { self: false },
+          presence: { key: gameParticipantId }
+        }
+      })
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "window_strokes" },
         (payload) => handleRealtimeStroke(payload.new, session)
       )
+      .on("broadcast", { event: "stroke-point" }, ({ payload }) => {
+        handleSharedStrokePoint(payload, session);
+      })
+      .on("broadcast", { event: "window-reset" }, ({ payload }) => {
+        handleSharedWindowReset(payload, session);
+      })
+      .on("presence", { event: "sync" }, () => {
+        if (!sharedHistoryLoaded || !isActiveSession(session)) return;
+        void reconcileSharedGamePresence(session).catch((error) => {
+          console.error("Could not synchronize shared game presence.", error);
+          setSharedSyncStatus("Shared game timing could not be synchronized.");
+        });
+      })
       .subscribe((status, error) => {
         if (!isActiveSession(session)) return;
         if (status === "SUBSCRIBED") {
           setSharedSyncStatus("");
+          if (!initializationStarted) {
+            initializationStarted = true;
+            void initializeSharedDrawing(session);
+          }
         } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status)) {
           console.error("Live shared drawing updates are unavailable.", error ?? status);
           setSharedSyncStatus("Live updates are unavailable; saved strokes may not appear yet.");
         }
       });
-
-    const { data, error } = await client
-      .from("window_strokes")
-      .select("id, mode, points, brush_size, created_at")
-      .order("created_at", { ascending: true });
-
-    if (error) throw error;
-    if (!isActiveSession(session)) return;
-
-    const rowsById = new Map(drawingStrokes.map((stroke) => [stroke.id, stroke]));
-    for (const stroke of data ?? []) {
-      if (!rowsById.has(stroke.id)) rowsById.set(stroke.id, stroke);
-    }
-    for (const stroke of pendingRealtimeStrokes) {
-      if (!rowsById.has(stroke.id)) rowsById.set(stroke.id, stroke);
-    }
-
-    drawingStrokes = [...rowsById.values()].sort(
-      (first, second) => Date.parse(first.created_at) - Date.parse(second.created_at)
-    );
-    drawingStrokes.forEach((stroke) => seenStrokeIds.add(stroke.id));
-    pendingRealtimeStrokes = [];
-    sharedHistoryLoaded = true;
-    redrawFrostCanvas();
   } catch (error) {
     if (!isActiveSession(session)) return;
     sharedHistoryLoaded = true;
@@ -370,17 +882,31 @@ function trackHand(timestamp) {
     const gesture = detectHandGesture(landmarks);
 
     if (!indexTip || !gesture) {
-      finishActiveStroke();
-      previousHandPoint = null;
-      previousHandGesture = null;
-      wipeCursor.hidden = true;
-      setCleaningStatus("Open your palm to clear frost or point with one finger to draw.");
+      if (
+        !previousHandPoint ||
+        timestamp - lastHandDetectionAt >= HAND_LOSS_GRACE_MS
+      ) {
+        finishActiveStroke();
+        previousHandPoint = null;
+        previousHandGesture = null;
+        lastHandDetectionAt = 0;
+        wipeCursor.hidden = true;
+        setCleaningStatus("Open your palm to clear frost or point with one finger to draw.");
+      }
     } else {
+      lastHandDetectionAt = timestamp;
       const point = {
         x: (1 - indexTip.x) * window.innerWidth,
         y: indexTip.y * window.innerHeight
       };
       const strokeMode = gesture === "wipe" ? "wipe" : "frost";
+      const cursorImage = gesture === "wipe"
+        ? "images/open-palm.png?v=1"
+        : "images/pointing-finger.png?v=1";
+      if (wipeCursor.getAttribute("src") !== cursorImage) {
+        wipeCursor.src = cursorImage;
+      }
+      wipeCursor.classList.toggle("wipe-cursor-pointing", gesture === "draw");
       wipeCursor.hidden = false;
       wipeCursor.style.left = `${point.x}px`;
       wipeCursor.style.top = `${point.y}px`;
@@ -388,6 +914,7 @@ function trackHand(timestamp) {
       if (!previousHandPoint || previousHandGesture !== gesture) {
         finishActiveStroke();
         activeStroke = createActiveStroke(strokeMode, point);
+        broadcastStrokePoint(activeStroke, activeStroke.points[0], true);
       } else {
         const deltaX = point.x - previousHandPoint.x;
         const deltaY = point.y - previousHandPoint.y;
@@ -407,7 +934,9 @@ function trackHand(timestamp) {
             gesture === "wipe",
             getStrokeBrushWidth(strokeMode)
           );
-          activeStroke.points.push(toNormalizedPoint(point));
+          const normalizedPoint = toNormalizedPoint(point);
+          activeStroke.points.push(normalizedPoint);
+          broadcastStrokePoint(activeStroke, normalizedPoint);
         }
       }
 
@@ -446,6 +975,7 @@ function stopCamera() {
   cameraVideo.srcObject = null;
   previousHandPoint = null;
   previousHandGesture = null;
+  lastHandDetectionAt = 0;
   wipeCursor.hidden = true;
 }
 
@@ -454,6 +984,15 @@ function stopSharedDrawing() {
   sharedChannel = null;
   sharedHistoryLoaded = false;
   pendingRealtimeStrokes = [];
+  sharedPresenceInitialized = false;
+  gameParticipantId = null;
+  gameStartedAt = null;
+  gameResetAt = null;
+  gameHasReset = false;
+  if (gameResetTimeout !== null) {
+    window.clearTimeout(gameResetTimeout);
+    gameResetTimeout = null;
+  }
 
   if (!channel || !supabaseClientPromise) return;
 
@@ -475,7 +1014,11 @@ async function startHandTracking(session) {
     }
 
     const stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+      video: {
+        facingMode: "user",
+        width: { ideal: 480, max: 640 },
+        height: { ideal: 360, max: 480 }
+      },
       audio: false
     });
     if (!isActiveSession(session)) {
@@ -498,16 +1041,29 @@ async function startHandTracking(session) {
     );
     if (!isActiveSession(session)) return;
 
-    const landmarker = await HandLandmarker.createFromOptions(visionFiles, {
+    const handLandmarkerOptions = {
       baseOptions: {
         modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-        delegate: "CPU"
       },
       runningMode: "VIDEO",
       numHands: 1,
       minHandDetectionConfidence: 0.6,
       minTrackingConfidence: 0.5
-    });
+    };
+    let landmarker;
+    try {
+      landmarker = await HandLandmarker.createFromOptions(visionFiles, {
+        ...handLandmarkerOptions,
+        baseOptions: { ...handLandmarkerOptions.baseOptions, delegate: "GPU" }
+      });
+    } catch (gpuError) {
+      console.warn("GPU hand tracking is unavailable; retrying with CPU.", gpuError);
+      if (!isActiveSession(session)) return;
+      landmarker = await HandLandmarker.createFromOptions(visionFiles, {
+        ...handLandmarkerOptions,
+        baseOptions: { ...handLandmarkerOptions.baseOptions, delegate: "CPU" }
+      });
+    }
     if (!isActiveSession(session)) {
       landmarker.close();
       return;
@@ -917,17 +1473,22 @@ function enableBusAudioFromGesture() {
 
 document.addEventListener("pointerdown", enableBusAudioFromGesture);
 document.addEventListener("keydown", enableBusAudioFromGesture);
+document.addEventListener("pointermove", leaveCursorTrail, { passive: true });
 enableBusAudio();
 
-document.querySelectorAll(".game-start, .exit-game, .scene-arrow").forEach((control) => {
+document.querySelectorAll(".game-start, .exit-game").forEach((control) => {
   control.addEventListener("pointerenter", (event) => {
     if (event.pointerType === "mouse") playButtonHoverSound();
   });
 });
 
-function updateWindowBackgroundForLocalTime() {
+function isLocalDaytime() {
   const hour = new Date().getHours();
-  const isDaytime = hour >= 8 && hour < 18;
+  return hour >= 8 && hour < 18;
+}
+
+function updateWindowBackgroundForLocalTime() {
+  const isDaytime = isLocalDaytime();
   const imagePath = isDaytime
     ? "images/guildhall-day-roof.jpg"
     : "images/guildhall-night-roof.jpg";
@@ -938,6 +1499,59 @@ function updateWindowBackgroundForLocalTime() {
   backgroundArtwork.alt = isDaytime
     ? "An illustration of a Guildhall building in daylight"
     : "An illustration of a Guildhall building at night";
+}
+
+function updateBusSceneBackgroundForLocalTime() {
+  if (!cleaningScene.hidden) return;
+
+  const isDaytime = isLocalDaytime();
+  const imagePath = isDaytime
+    ? "images/bus-scene-day.jpg"
+    : "images/bus-scene-night.jpg";
+
+  if (backgroundArtwork.getAttribute("src") !== imagePath) {
+    backgroundArtwork.src = imagePath;
+  }
+  backgroundArtwork.alt = isDaytime
+    ? "Rosa's Thai restaurant and nearby buildings in daylight"
+    : "Rosa's Thai restaurant and nearby buildings at night";
+}
+
+function scheduleBusSceneBackgroundChange() {
+  if (busSceneBackgroundTimeout !== null) {
+    window.clearTimeout(busSceneBackgroundTimeout);
+  }
+
+  const now = new Date();
+  const nextChange = new Date(now);
+  if (now.getHours() < 8) {
+    nextChange.setHours(8, 0, 0, 0);
+  } else if (now.getHours() < 18) {
+    nextChange.setHours(18, 0, 0, 0);
+  } else {
+    nextChange.setDate(nextChange.getDate() + 1);
+    nextChange.setHours(8, 0, 0, 0);
+  }
+
+  busSceneBackgroundTimeout = window.setTimeout(() => {
+    busSceneBackgroundTimeout = null;
+    updateBusSceneBackgroundForLocalTime();
+    scheduleBusSceneBackgroundChange();
+  }, nextChange.getTime() - now.getTime());
+}
+
+function updateRouteSceneForLocalTime() {
+  const isDaytime = isLocalDaytime();
+  const imagePath = isDaytime
+    ? "images/route-c-scene.jpg"
+    : "images/route-c-scene-night.jpg";
+
+  if (routeSceneArtwork.getAttribute("src") !== imagePath) {
+    routeSceneArtwork.src = imagePath;
+  }
+  routeSceneArtwork.alt = isDaytime
+    ? "Colorful hand-drawn street with brick buildings, trees, and a curved sidewalk"
+    : "Nighttime version of the colorful hand-drawn street scene";
 }
 
 function scheduleWindowBackgroundChange() {
@@ -964,16 +1578,24 @@ function scheduleWindowBackgroundChange() {
   }, nextChange.getTime() - now.getTime());
 }
 
+updateBusSceneBackgroundForLocalTime();
+scheduleBusSceneBackgroundChange();
+
 startButton.addEventListener("click", () => {
   const session = ++handTrackingSession;
+  gameStartedAt = Date.now();
+  gameResetAt = gameStartedAt + GAME_RESET_DELAY;
+  gameHasReset = false;
+  gameParticipantId = crypto.randomUUID();
+  sharedPresenceInitialized = false;
+  lastStrokeBroadcastAt = 0;
+  broadcastErrorReported = false;
   updateWindowBackgroundForLocalTime();
   scheduleWindowBackgroundChange();
   startButton.hidden = true;
+  busMarkButton.hidden = true;
   bus.hidden = true;
   passenger.hidden = true;
-  sceneArrows.forEach((arrow) => {
-    arrow.hidden = true;
-  });
   cleaningScene.hidden = false;
   drawingStrokes = [];
   seenStrokeIds.clear();
@@ -982,8 +1604,9 @@ startButton.addEventListener("click", () => {
   activeStroke = null;
   setSharedSyncStatus("");
   drawFrostLayer();
+  scheduleGameReset(session);
   void startSharedDrawing(session);
-  setCleaningStatus("Connecting to the camera. Please allow access.");
+  setCleaningStatus(CAMERA_PERMISSION_STATUS);
   void startHandTracking(session);
 });
 
@@ -996,14 +1619,11 @@ exitButton.addEventListener("click", () => {
     window.clearTimeout(windowBackgroundTimeout);
     windowBackgroundTimeout = null;
   }
-  backgroundArtwork.src = "images/rosa-background.jpg";
-  backgroundArtwork.alt = "A colorful drawing of Rosa's Thai restaurant and nearby buildings";
   cleaningScene.hidden = true;
+  updateBusSceneBackgroundForLocalTime();
+  busMarkButton.hidden = false;
   bus.hidden = false;
   passenger.hidden = false;
-  sceneArrows.forEach((arrow) => {
-    arrow.hidden = false;
-  });
   startButton.hidden = false;
 
   const busWheels = bus.querySelectorAll(".bus-wheel");
