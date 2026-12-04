@@ -55,6 +55,7 @@ body {
   position: fixed;
   top: 1.25rem;
   right: 1.25rem;
+  color: var(--original-text-color);
   cursor: var(--berry-basket-cursor);
 }
 
@@ -318,6 +319,7 @@ body {
   align-content: center;
   justify-items: center;
   gap: 0.5rem;
+  padding: 0.75rem 1rem 4rem;
   color: #f3eddd;
   text-align: center;
 }
@@ -325,9 +327,13 @@ body {
 .camera-placeholder img {
   display: block;
   width: auto;
-  height: min(30vh, 230px);
+  height: min(20.9vh, 165px);
   max-width: 55%;
   object-fit: contain;
+}
+
+.camera-placeholder span {
+  transform: translateY(1.25rem);
 }
 
 .player-stage.camera-active .camera-placeholder {
@@ -510,7 +516,15 @@ body {
   }
 
   .camera-placeholder img {
-    height: min(20svh, 140px);
+    height: min(17.6svh, 121px);
+  }
+
+  .camera-placeholder {
+    padding-bottom: 3.5rem;
+  }
+
+  .camera-placeholder span {
+    transform: translateY(0.75rem);
   }
 
   .score-panel {
