@@ -113,9 +113,9 @@ body {
 .bus-mark-button {
   position: fixed;
   z-index: 4;
-  top: clamp(1rem, 3vw, 2rem);
+  top: clamp(0.5rem, 2vw, 1.5rem);
   right: clamp(1rem, 3vw, 2rem);
-  width: clamp(3.5rem, 8vw, 6rem);
+  width: clamp(3.15rem, 7.2vw, 5.4rem);
   aspect-ratio: 1;
   padding: 0;
   border: 0;
@@ -288,6 +288,50 @@ body {
   pointer-events: none;
 }
 
+.scene-theme-toggle {
+  position: absolute;
+  z-index: 5;
+  top: clamp(1rem, 3vw, 2rem);
+  left: clamp(1rem, 3vw, 2rem);
+  display: grid;
+  place-items: center;
+  width: clamp(1.875rem, 4.25vw, 2.75rem);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
+  background: #829864;
+  color: #fff;
+  cursor: pointer;
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.scene-theme-toggle svg {
+  display: block;
+  width: 58%;
+  height: 58%;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 3.5;
+}
+
+.scene-theme-toggle .theme-sun-center {
+  fill: currentColor;
+  stroke: none;
+}
+
+.scene-theme-toggle:hover,
+.scene-theme-toggle:focus-visible {
+  filter: brightness(1.1);
+  transform: scale(1.06);
+}
+
+.scene-theme-toggle:focus-visible {
+  outline: 1.5px solid #fff;
+  outline-offset: 2px;
+}
+
 .route-c-map-button {
   z-index: 5;
 }
@@ -322,9 +366,9 @@ body {
 .route-scene-f-back {
   position: absolute;
   z-index: 2;
-  top: clamp(1rem, 3vw, 2rem);
+  top: clamp(0.5rem, 2vw, 1.5rem);
   right: clamp(1rem, 3vw, 2rem);
-  width: clamp(4.5rem, 9vw, 7rem);
+  width: clamp(4.05rem, 8.1vw, 6.3rem);
   aspect-ratio: 1190 / 768;
   padding: 0;
   border: 0;
@@ -716,7 +760,7 @@ body {
 
 @media (max-width: 600px) {
   .bus-mark-button {
-    width: 3.5rem;
+    width: 3.15rem;
   }
 
   .route-page {

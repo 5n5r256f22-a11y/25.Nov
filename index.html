@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#d8d1bd">
   <title>Rosa</title>
-  <link rel="stylesheet" href="style.css?v=69">
+  <link rel="stylesheet" href="style.css?v=74">
 </head>
 <body>
   <main class="artwork">
@@ -16,6 +16,12 @@
       <img class="bus-wheel bus-wheel-right" src="images/bus-wheel.png" alt="">
     </div>
     <img class="passenger" src="images/bus-driver-character-2.png" alt="" aria-hidden="true">
+    <button class="scene-theme-toggle" id="busSceneThemeToggle" type="button" aria-label="Switch to nighttime scene" aria-pressed="true">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="theme-sun-center" cx="24" cy="24" r="5"></circle>
+        <path d="M24 4v5m0 30v5M4 24h5m30 0h5M9.86 9.86l3.54 3.54m21.2 21.2 3.54 3.54m0-28.28-3.54 3.54m-21.2 21.2-3.54 3.54"></path>
+      </svg>
+    </button>
     <button class="bus-mark-button" id="busMarkButton" type="button" aria-label="Open the bus route map">
       <img src="images/bus-route-map-button.png" alt="" aria-hidden="true">
     </button>
@@ -83,6 +89,12 @@
   <section class="route-scene-c" id="routeSceneC" aria-label="C stop street scene" hidden>
     <img class="route-scene-artwork" src="images/route-c-scene.jpg" alt="Colorful hand-drawn street with brick buildings, trees, and a curved sidewalk">
     <img class="route-c-character" src="images/bus-driver-character-2.png" alt="" aria-hidden="true">
+    <button class="scene-theme-toggle" id="routeSceneThemeToggle" type="button" aria-label="Switch to nighttime scene" aria-pressed="true">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="theme-sun-center" cx="24" cy="24" r="5"></circle>
+        <path d="M24 4v5m0 30v5M4 24h5m30 0h5M9.86 9.86l3.54 3.54m21.2 21.2 3.54 3.54m0-28.28-3.54 3.54m-21.2 21.2-3.54 3.54"></path>
+      </svg>
+    </button>
     <button class="bus-mark-button route-c-map-button" id="routeSceneCMapButton" type="button" aria-label="Return to the bus route map">
       <img src="images/bus-route-map-button.png" alt="" aria-hidden="true">
     </button>
@@ -103,6 +115,12 @@
   </section>
   <section class="cleaning-scene" id="cleaningScene" aria-label="Frosted window cleaning game" hidden>
     <video class="hand-camera" id="handCamera" autoplay playsinline muted aria-hidden="true"></video>
+    <button class="scene-theme-toggle" id="windowSceneThemeToggle" type="button" aria-label="Switch to nighttime scene" aria-pressed="true">
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <circle class="theme-sun-center" cx="24" cy="24" r="5"></circle>
+        <path d="M24 4v5m0 30v5M4 24h5m30 0h5M9.86 9.86l3.54 3.54m21.2 21.2 3.54 3.54m0-28.28-3.54 3.54m-21.2 21.2-3.54 3.54"></path>
+      </svg>
+    </button>
     <button class="exit-game" id="exitGame" type="button"><span class="oil-pastel-text">Exit</span></button>
     <img class="menu-poster-lower-left" src="images/menu-poster.png" alt="Menu poster with plated dishes">
     <aside class="menu-board" aria-label="Attached menu photo">
@@ -119,6 +137,6 @@
   </section>
   <div class="cursor-trail-layer" id="cursorTrailLayer" aria-hidden="true"></div>
   <script type="module" src="bus-audio.js?v=2"></script>
-  <script src="landing.js?v=33"></script>
+  <script src="landing.js?v=36"></script>
 </body>
 </html>

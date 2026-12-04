@@ -3,6 +3,7 @@ const artwork = document.querySelector(".artwork");
 const backgroundArtwork = document.querySelector(".background-artwork");
 const bus = document.querySelector(".bus");
 const passenger = document.querySelector(".passenger");
+const busSceneThemeToggle = document.querySelector("#busSceneThemeToggle");
 const busMarkButton = document.querySelector("#busMarkButton");
 const routePage = document.querySelector("#routePage");
 const routePageBack = document.querySelector("#routePageBack");
@@ -11,6 +12,7 @@ const routeStationC = document.querySelector("#routeStationC");
 const routeStationF = document.querySelector("#routeStationF");
 const routeSceneC = document.querySelector("#routeSceneC");
 const routeSceneArtwork = document.querySelector(".route-scene-artwork");
+const routeSceneThemeToggle = document.querySelector("#routeSceneThemeToggle");
 const routeSceneCMapButton = document.querySelector("#routeSceneCMapButton");
 const routeCGameStart = document.querySelector("#routeCGameStart");
 const routeSceneF = document.querySelector("#routeSceneF");
@@ -26,6 +28,7 @@ const cleaningStatus = document.querySelector("#cleaningStatus");
 const sharedSyncStatus = document.querySelector("#sharedSyncStatus");
 const cursorTrailLayer = document.querySelector("#cursorTrailLayer");
 const frostContext = frostCanvas?.getContext("2d");
+const windowSceneThemeToggle = document.querySelector("#windowSceneThemeToggle");
 const SUPABASE_URL = "https://kylnuumedxjrxhssibby.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_bpYYzE9jY--Z5M07egJnOw_5DvSe5ag";
 const GAME_RESET_DELAY = 5 * 60 * 1000;
@@ -47,6 +50,7 @@ if (
   !backgroundArtwork ||
   !bus ||
   !passenger ||
+  !busSceneThemeToggle ||
   !busMarkButton ||
   !routePage ||
   !routePageBack ||
@@ -55,6 +59,7 @@ if (
   !routeStationF ||
   !routeSceneC ||
   !routeSceneArtwork ||
+  !routeSceneThemeToggle ||
   !routeSceneCMapButton ||
   !routeCGameStart ||
   !routeSceneF ||
@@ -69,6 +74,7 @@ if (
   !cleaningStatus ||
   !sharedSyncStatus ||
   !cursorTrailLayer ||
+  !windowSceneThemeToggle ||
   !frostContext
 ) {
   throw new Error("The window-cleaning scene is missing required elements.");
@@ -77,6 +83,8 @@ if (
 let routeCGameStartTimeout = null;
 let routeSceneFFrameIndex = 0;
 let routeSceneFFrameInterval = null;
+let busSceneDaytimeOverride = null;
+let routeSceneDaytimeOverride = null;
 
 ROUTE_SCENE_F_FRAMES.slice(1).forEach((source) => {
   const frame = new Image();
@@ -151,6 +159,18 @@ busMarkButton.addEventListener("click", () => {
   routePageBack.focus();
 });
 
+busSceneThemeToggle.addEventListener("click", () => {
+  const isCurrentlyDaytime = backgroundArtwork.getAttribute("src") === "images/bus-scene-day.jpg";
+  busSceneDaytimeOverride = !isCurrentlyDaytime;
+  updateBusSceneBackgroundForLocalTime();
+});
+
+windowSceneThemeToggle.addEventListener("click", () => {
+  const isCurrentlyDaytime = backgroundArtwork.getAttribute("src") === "images/guildhall-day-roof.jpg";
+  windowSceneDaytimeOverride = !isCurrentlyDaytime;
+  updateWindowBackgroundForLocalTime();
+});
+
 routePageBack.addEventListener("click", closeRoutePage);
 
 routeStationA.addEventListener("click", closeRoutePage);
@@ -178,6 +198,11 @@ routeStationF.addEventListener("keydown", (event) => {
 });
 
 routeSceneCMapButton.addEventListener("click", closeRouteSceneC);
+routeSceneThemeToggle.addEventListener("click", () => {
+  const isCurrentlyDaytime = routeSceneArtwork.getAttribute("src") === "images/route-c-scene.jpg";
+  routeSceneDaytimeOverride = !isCurrentlyDaytime;
+  updateRouteSceneForLocalTime();
+});
 routeSceneFBack.addEventListener("click", closeRouteSceneF);
 routeSceneFImage.addEventListener("error", () => {
   console.error("Could not load a bus-window slideshow frame.", routeSceneFImage.src);
@@ -221,6 +246,7 @@ let drawingStrokes = [];
 let pendingRealtimeStrokes = [];
 const seenStrokeIds = new Set();
 let windowBackgroundTimeout = null;
+let windowSceneDaytimeOverride = null;
 let busSceneBackgroundTimeout = null;
 let gameResetTimeout = null;
 let gameStartedAt = null;
@@ -1483,7 +1509,7 @@ function isLocalDaytime() {
 }
 
 function updateWindowBackgroundForLocalTime() {
-  const isDaytime = isLocalDaytime();
+  const isDaytime = windowSceneDaytimeOverride ?? isLocalDaytime();
   const imagePath = isDaytime
     ? "images/guildhall-day-roof.jpg"
     : "images/guildhall-night-roof.jpg";
@@ -1494,12 +1520,17 @@ function updateWindowBackgroundForLocalTime() {
   backgroundArtwork.alt = isDaytime
     ? "An illustration of a Guildhall building in daylight"
     : "An illustration of a Guildhall building at night";
+  windowSceneThemeToggle.setAttribute("aria-pressed", String(isDaytime));
+  windowSceneThemeToggle.setAttribute(
+    "aria-label",
+    isDaytime ? "Switch to nighttime scene" : "Switch to daytime scene"
+  );
 }
 
 function updateBusSceneBackgroundForLocalTime() {
   if (!cleaningScene.hidden) return;
 
-  const isDaytime = isLocalDaytime();
+  const isDaytime = busSceneDaytimeOverride ?? isLocalDaytime();
   const imagePath = isDaytime
     ? "images/bus-scene-day.jpg"
     : "images/bus-scene-night.jpg";
@@ -1510,6 +1541,11 @@ function updateBusSceneBackgroundForLocalTime() {
   backgroundArtwork.alt = isDaytime
     ? "Rosa's Thai restaurant and nearby buildings in daylight"
     : "Rosa's Thai restaurant and nearby buildings at night";
+  busSceneThemeToggle.setAttribute("aria-pressed", String(isDaytime));
+  busSceneThemeToggle.setAttribute(
+    "aria-label",
+    isDaytime ? "Switch to nighttime scene" : "Switch to daytime scene"
+  );
 }
 
 function scheduleBusSceneBackgroundChange() {
@@ -1536,7 +1572,7 @@ function scheduleBusSceneBackgroundChange() {
 }
 
 function updateRouteSceneForLocalTime() {
-  const isDaytime = isLocalDaytime();
+  const isDaytime = routeSceneDaytimeOverride ?? isLocalDaytime();
   const imagePath = isDaytime
     ? "images/route-c-scene.jpg"
     : "images/route-c-scene-night.jpg";
@@ -1547,6 +1583,11 @@ function updateRouteSceneForLocalTime() {
   routeSceneArtwork.alt = isDaytime
     ? "Colorful hand-drawn street with brick buildings, trees, and a curved sidewalk"
     : "Nighttime version of the colorful hand-drawn street scene";
+  routeSceneThemeToggle.setAttribute("aria-pressed", String(isDaytime));
+  routeSceneThemeToggle.setAttribute(
+    "aria-label",
+    isDaytime ? "Switch to nighttime scene" : "Switch to daytime scene"
+  );
 }
 
 function scheduleWindowBackgroundChange() {
