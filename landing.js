@@ -8,10 +8,15 @@ const routePage = document.querySelector("#routePage");
 const routePageBack = document.querySelector("#routePageBack");
 const routeStationA = document.querySelector("#routeStationA");
 const routeStationC = document.querySelector("#routeStationC");
+const routeStationF = document.querySelector("#routeStationF");
 const routeSceneC = document.querySelector("#routeSceneC");
 const routeSceneArtwork = document.querySelector(".route-scene-artwork");
 const routeSceneCMapButton = document.querySelector("#routeSceneCMapButton");
 const routeCGameStart = document.querySelector("#routeCGameStart");
+const routeSceneF = document.querySelector("#routeSceneF");
+const routeSceneFBack = document.querySelector("#routeSceneFBack");
+const routeSceneFImage = document.querySelector("#routeSceneFImage");
+const routeMediaStatus = document.querySelector("#routeMediaStatus");
 const cleaningScene = document.querySelector("#cleaningScene");
 const cameraVideo = document.querySelector("#handCamera");
 const exitButton = document.querySelector("#exitGame");
@@ -29,6 +34,12 @@ const MAX_CURSOR_TRAILS = 180;
 const HAND_LOSS_GRACE_MS = 100;
 const CAMERA_PERMISSION_STATUS = "Connecting to the camera. Please allow access.";
 const ROUTE_C_GAME_START_DELAY = 3000;
+const ROUTE_SCENE_F_FRAMES = [
+  "images/bus-window-frame-1.jpg",
+  "images/bus-window-frame-2.jpg",
+  "images/bus-window-frame-3.jpg",
+  "images/bus-window-frame-4.png"
+];
 
 if (
   !startButton ||
@@ -41,10 +52,15 @@ if (
   !routePageBack ||
   !routeStationA ||
   !routeStationC ||
+  !routeStationF ||
   !routeSceneC ||
   !routeSceneArtwork ||
   !routeSceneCMapButton ||
   !routeCGameStart ||
+  !routeSceneF ||
+  !routeSceneFBack ||
+  !routeSceneFImage ||
+  !routeMediaStatus ||
   !cleaningScene ||
   !cameraVideo ||
   !exitButton ||
@@ -59,6 +75,13 @@ if (
 }
 
 let routeCGameStartTimeout = null;
+let routeSceneFFrameIndex = 0;
+let routeSceneFFrameInterval = null;
+
+ROUTE_SCENE_F_FRAMES.slice(1).forEach((source) => {
+  const frame = new Image();
+  frame.src = source;
+});
 
 function closeRoutePage() {
   if (routePage.hidden) return;
@@ -93,6 +116,35 @@ function closeRouteSceneC() {
   routeStationC.focus();
 }
 
+function showNextRouteSceneFFrame() {
+  routeSceneFFrameIndex = (routeSceneFFrameIndex + 1) % ROUTE_SCENE_F_FRAMES.length;
+  routeSceneFImage.src = ROUTE_SCENE_F_FRAMES[routeSceneFFrameIndex];
+}
+
+function openRouteSceneF() {
+  routePage.hidden = true;
+  routeSceneF.hidden = false;
+  routeSceneFBack.focus();
+  routeMediaStatus.textContent = "";
+  routeSceneFFrameIndex = 0;
+  routeSceneFImage.src = ROUTE_SCENE_F_FRAMES[routeSceneFFrameIndex];
+  if (routeSceneFFrameInterval !== null) {
+    window.clearInterval(routeSceneFFrameInterval);
+  }
+  routeSceneFFrameInterval = window.setInterval(showNextRouteSceneFFrame, 1000);
+}
+
+function closeRouteSceneF() {
+  if (routeSceneF.hidden) return;
+  if (routeSceneFFrameInterval !== null) {
+    window.clearInterval(routeSceneFFrameInterval);
+    routeSceneFFrameInterval = null;
+  }
+  routeSceneF.hidden = true;
+  routePage.hidden = false;
+  routeStationF.focus();
+}
+
 busMarkButton.addEventListener("click", () => {
   artwork.hidden = true;
   routePage.hidden = false;
@@ -117,7 +169,20 @@ routeStationC.addEventListener("keydown", (event) => {
   }
 });
 
+routeStationF.addEventListener("click", openRouteSceneF);
+routeStationF.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    openRouteSceneF();
+  }
+});
+
 routeSceneCMapButton.addEventListener("click", closeRouteSceneC);
+routeSceneFBack.addEventListener("click", closeRouteSceneF);
+routeSceneFImage.addEventListener("error", () => {
+  console.error("Could not load a bus-window slideshow frame.", routeSceneFImage.src);
+  routeMediaStatus.textContent = "A slideshow image could not be loaded.";
+});
 
 routeCGameStart.addEventListener("click", () => {
   window.location.assign("new-game.html");
@@ -127,6 +192,10 @@ window.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   if (!routeSceneC.hidden) {
     closeRouteSceneC();
+    return;
+  }
+  if (!routeSceneF.hidden) {
+    closeRouteSceneF();
     return;
   }
   closeRoutePage();
@@ -901,8 +970,8 @@ function trackHand(timestamp) {
       };
       const strokeMode = gesture === "wipe" ? "wipe" : "frost";
       const cursorImage = gesture === "wipe"
-        ? "images/open-palm.png?v=1"
-        : "images/pointing-finger.png?v=1";
+        ? "images/open-palm.png?v=2"
+        : "images/pointing-finger.png?v=2";
       if (wipeCursor.getAttribute("src") !== cursorImage) {
         wipeCursor.src = cursorImage;
       }
@@ -1094,24 +1163,12 @@ let busEnginePulseOscillator = null;
 let busEngineFilter = null;
 let busEngineGain = null;
 let busNoiseBuffer = null;
-let gameMusicGain = null;
 let busAudioFrame = null;
 let lastBusPhase = null;
 let lastBusAudioUpdate = 0;
-let gameMusicNextNoteTime = 0;
-let gameMusicStep = 0;
-let gameMusicStarted = false;
 let passengerGreetingCount = 0;
 let busAudioResumePending = false;
 let busAudioUnavailable = false;
-const gameMusicMelody = [
-  72, null, 76, 79, null, 76, 74, null,
-  67, null, 72, 76, 79, null, 76, null,
-  72, null, 76, 81, null, 79, 76, null,
-  74, null, 72, 76, null, 74, 72, null
-];
-const gameMusicChordRoots = [48, 53, 55, 48];
-const gameMusicStepDuration = 60 / 112 / 2;
 
 function playBrakeSound() {
   const startTime = busAudioContext.currentTime;
@@ -1206,59 +1263,6 @@ function playButtonHoverSound() {
   gain.connect(busAudioContext.destination);
   oscillator.start(startTime);
   oscillator.stop(startTime + 0.1);
-}
-
-function playGameMusicNote(midiNote, startTime, duration, volume, waveform, sustained = false) {
-  const oscillator = busAudioContext.createOscillator();
-  const filter = busAudioContext.createBiquadFilter();
-  const gain = busAudioContext.createGain();
-
-  oscillator.type = waveform;
-  oscillator.frequency.value = 440 * 2 ** ((midiNote - 69) / 12);
-  filter.type = "lowpass";
-  filter.frequency.value = waveform === "sine" ? 900 : 1700;
-  gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.exponentialRampToValueAtTime(volume, startTime + 0.025);
-  if (sustained) {
-    gain.gain.exponentialRampToValueAtTime(volume * 0.55, startTime + duration * 0.75);
-  }
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-  oscillator.connect(filter);
-  filter.connect(gain);
-  gain.connect(gameMusicGain);
-  oscillator.start(startTime);
-  oscillator.stop(startTime + duration + 0.02);
-}
-
-function scheduleGameMusic() {
-  const now = busAudioContext.currentTime;
-
-  if (gameMusicNextNoteTime < now - gameMusicStepDuration) {
-    const skippedSteps = Math.floor((now - gameMusicNextNoteTime) / gameMusicStepDuration) + 1;
-    gameMusicStep = (gameMusicStep + skippedSteps) % gameMusicMelody.length;
-    gameMusicNextNoteTime += skippedSteps * gameMusicStepDuration;
-  }
-
-  while (gameMusicNextNoteTime < now + 0.12) {
-    const step = gameMusicStep;
-    const startTime = gameMusicNextNoteTime;
-    const note = gameMusicMelody[step];
-    if (note !== null) {
-      playGameMusicNote(note, startTime, gameMusicStepDuration * 0.9, 0.085, "triangle");
-    }
-
-    if (step % 8 === 0) {
-      const root = gameMusicChordRoots[step / 8];
-      const chordDuration = gameMusicStepDuration * 7.5;
-      playGameMusicNote(root, startTime, chordDuration, 0.04, "sine", true);
-      playGameMusicNote(root + 12, startTime, chordDuration, 0.012, "triangle", true);
-      playGameMusicNote(root + 16, startTime, chordDuration, 0.01, "triangle", true);
-      playGameMusicNote(root + 19, startTime, chordDuration, 0.01, "triangle", true);
-    }
-
-    gameMusicStep = (step + 1) % gameMusicMelody.length;
-    gameMusicNextNoteTime += gameMusicStepDuration;
-  }
 }
 
 function playPassengerGreeting() {
@@ -1369,12 +1373,6 @@ function updateBusAudio() {
 
   lastBusPhase = phase;
   const now = busAudioContext.currentTime;
-  if (!gameMusicStarted) {
-    gameMusicGain.gain.setTargetAtTime(0.34, now, 0.6);
-    gameMusicNextNoteTime = now + 0.08;
-    gameMusicStarted = true;
-  }
-  scheduleGameMusic();
 
   if (now - lastBusAudioUpdate >= 0.08) {
     busEngineGain.gain.setTargetAtTime(targetGain, now, 0.12);
@@ -1401,7 +1399,6 @@ function enableBusAudio(userGesture = false) {
       busEngineOscillator = busAudioContext.createOscillator();
       busEngineFilter = busAudioContext.createBiquadFilter();
       busEngineGain = busAudioContext.createGain();
-      gameMusicGain = busAudioContext.createGain();
       busNoiseBuffer = busAudioContext.createBuffer(
         1,
         Math.floor(busAudioContext.sampleRate * 1.1),
@@ -1417,7 +1414,6 @@ function enableBusAudio(userGesture = false) {
       busEngineFilter.type = "lowpass";
       busEngineFilter.frequency.value = 420;
       busEngineGain.gain.value = 0;
-      gameMusicGain.gain.value = 0;
       const enginePulse = busAudioContext.createGain();
       const pulseDepth = busAudioContext.createGain();
       busEnginePulseOscillator = busAudioContext.createOscillator();
@@ -1430,7 +1426,6 @@ function enableBusAudio(userGesture = false) {
       busEngineFilter.connect(enginePulse);
       enginePulse.connect(busEngineGain);
       busEngineGain.connect(busAudioContext.destination);
-      gameMusicGain.connect(busAudioContext.destination);
       busEngineOscillator.start();
       busEnginePulseOscillator.start();
     }

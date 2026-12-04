@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#d8d1bd">
   <title>Rosa</title>
-  <link rel="stylesheet" href="style.css?v=67">
+  <link rel="stylesheet" href="style.css?v=68">
 </head>
 <body>
   <main class="artwork">
@@ -66,7 +66,7 @@
             <path d="M-43 -12 C-29 -39 12 -40 39 -22"/>
             <text y="8">E</text>
           </g>
-          <g transform="translate(500 655)">
+          <g id="routeStationF" transform="translate(500 655)" role="button" tabindex="0" aria-label="F: watch the bus-window video">
             <path d="M-51 -5 C-47 -34 -14 -41 15 -36 C42 -30 54 -8 46 15 C39 36 6 39 -21 30 C-44 22 -56 10 -51 -5Z"/>
             <path d="M-44 -12 C-27 -39 13 -39 39 -22"/>
             <text y="8">F</text>
@@ -90,6 +90,17 @@
       <span class="oil-pastel-text">Game Start</span>
     </button>
   </section>
+  <section class="route-scene-f" id="routeSceneF" aria-label="Bus-window slideshow" hidden>
+    <button class="route-scene-f-back" id="routeSceneFBack" type="button" aria-label="Back to map">
+      <img src="images/bus-sign.png" alt="" aria-hidden="true">
+    </button>
+    <img class="route-scene-f-image" id="routeSceneFImage" src="images/bus-window-frame-1.jpg" alt="View through the bus windows">
+    <div class="route-video-credits">
+      <p>Bus driver's a little escape</p>
+      <p>Lando&amp;Jinhee</p>
+    </div>
+    <p class="route-media-status" id="routeMediaStatus" role="status" aria-live="polite"></p>
+  </section>
   <section class="cleaning-scene" id="cleaningScene" aria-label="Frosted window cleaning game" hidden>
     <video class="hand-camera" id="handCamera" autoplay playsinline muted aria-hidden="true"></video>
     <button class="exit-game" id="exitGame" type="button"><span class="oil-pastel-text">Exit</span></button>
@@ -99,7 +110,7 @@
     </aside>
     <canvas class="frost-layer" id="frostCanvas" aria-hidden="true"></canvas>
     <img class="window-frame" src="images/window-frame.svg?v=3" alt="" aria-hidden="true">
-    <img class="wipe-cursor" id="wipeCursor" src="images/open-palm.png?v=1" alt="" aria-hidden="true" hidden>
+    <img class="wipe-cursor" id="wipeCursor" src="images/open-palm.png?v=2" alt="" aria-hidden="true" hidden>
     <div class="cleaning-hud">
       <p class="cleaning-status" id="cleaningStatus" role="status" aria-live="polite">Open your palm to clear frost or point with one finger to draw.</p>
       <p class="shared-sync-status" id="sharedSyncStatus" role="status" aria-live="polite" hidden></p>
@@ -107,6 +118,7 @@
     </div>
   </section>
   <div class="cursor-trail-layer" id="cursorTrailLayer" aria-hidden="true"></div>
-  <script src="landing.js?v=32"></script>
+  <script type="module" src="bus-audio.js?v=2"></script>
+  <script src="landing.js?v=33"></script>
 </body>
 </html>

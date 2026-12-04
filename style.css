@@ -138,7 +138,8 @@ body {
 }
 
 .bus-mark-button:focus-visible,
-.route-page-back:focus-visible {
+.route-page-back:focus-visible,
+.route-scene-f-back:focus-visible {
   outline: 2px solid var(--original-text-color);
   outline-offset: 5px;
 }
@@ -224,8 +225,18 @@ body {
   cursor: var(--game-cursor);
 }
 
+#routeStationF {
+  cursor: var(--game-cursor);
+}
+
 #routeStationC:hover path,
 #routeStationC:focus-visible path {
+  stroke: var(--original-text-color);
+  opacity: 1;
+}
+
+#routeStationF:hover path,
+#routeStationF:focus-visible path {
   stroke: var(--original-text-color);
   opacity: 1;
 }
@@ -273,6 +284,99 @@ body {
 
 .route-c-map-button {
   z-index: 5;
+}
+
+.route-scene-f[hidden] {
+  display: none;
+}
+
+.route-scene-f {
+  position: fixed;
+  z-index: 6;
+  inset: 0;
+  overflow: hidden;
+  background: #000;
+}
+
+.route-scene-f-image {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #000;
+}
+
+.route-scene-f-back {
+  position: absolute;
+  z-index: 2;
+  top: clamp(1rem, 3vw, 2rem);
+  right: clamp(1rem, 3vw, 2rem);
+  width: clamp(4.5rem, 9vw, 7rem);
+  aspect-ratio: 1190 / 768;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: var(--game-cursor);
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.route-scene-f-back img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.route-scene-f-back:hover,
+.route-scene-f-back:focus-visible {
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.18));
+  transform: scale(1.08);
+}
+
+.route-video-credits {
+  position: absolute;
+  z-index: 2;
+  inset: auto 1rem 0;
+  display: grid;
+  gap: 0.35em;
+  margin: 0;
+  color: #000;
+  text-align: center;
+  text-shadow: 0 1px 5px rgba(255, 255, 255, 0.9);
+  pointer-events: none;
+  animation: route-credits-roll 36s linear infinite;
+}
+
+.route-video-credits p {
+  margin: 0;
+  font: 400 clamp(1.452rem, 3.63vw, 2.42rem) "Jin Jay", sans-serif;
+}
+
+.route-video-credits p + p {
+  font-size: clamp(1rem, 2.4vw, 1.6rem);
+  margin-top: 1em;
+}
+
+.route-media-status {
+  position: absolute;
+  z-index: 2;
+  inset: auto 1rem 4.5rem;
+  margin: 0;
+  color: #fff;
+  font: 400 1rem "Jin Jay", sans-serif;
+  text-align: center;
+  text-shadow: 0 2px 6px #000;
+}
+
+@keyframes route-credits-roll {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(calc(-100svh - 100%));
+  }
 }
 
 .cursor-trail-layer {
@@ -587,6 +691,11 @@ body {
 
   .game-start {
     animation-delay: 0s;
+  }
+
+  .route-video-credits {
+    animation: none;
+    bottom: 1rem;
   }
 
   .cursor-trail {

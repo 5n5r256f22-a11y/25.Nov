@@ -1,3 +1,5 @@
+import { playBerryCollectSound } from "./bus-audio.js?v=2";
+
 const GAME_DURATION_MS = 20_000;
 const SHAKE_ENDPOINT = 0.22;
 const MIN_SHAKE_INTERVAL_MS = 220;
@@ -182,6 +184,7 @@ function awardBerry(timestamp) {
   liveBerryCount.textContent = String(score);
   berryCounter.setAttribute("aria-label", `${score} berries collected`);
   player.lastBerryAt = timestamp;
+  playBerryCollectSound();
   animateBerry();
 }
 
